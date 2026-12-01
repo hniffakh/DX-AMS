@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { Pencil, Trash2, Plus, Search, X, Monitor } from "lucide-react";
-import {
-  getDevicesApi,
-  createDeviceApi,
-  updateDeviceApi,
-} from "../api/deviceApi";
+import { Pencil, Plus, Search, X, Monitor} from "lucide-react";
+import { getDevicesApi, createDeviceApi, updateDeviceApi} from "../api/deviceApi";
 
 // DEVICE PAGE
-
 const errMessage = (err, fallback) =>
   err.response?.data?.message || err.message || fallback;
+
+// DX-DEV-001
+const formatCode = (id) =>
+  id ? `DX-DEV-${String(id).padStart(3, "0")}` : "-";
 
 export default function DevicePage() {
   const [devices, setDevices] = useState([]);
@@ -36,7 +35,6 @@ export default function DevicePage() {
 
     try {
       const res = await getDevicesApi();
-      // Mendukung deviceApi yang meng-unwrap maupun yang tidak
       const body = res && res.success !== undefined ? res : res?.data;
 
       if (body?.success) {
@@ -57,24 +55,57 @@ export default function DevicePage() {
 
   // SEARCH & FILTER
   const filteredDevices = useMemo(() => {
-    return devices.filter((device) => {
-      const matchesName = (device.device_name || "")
-        .toLowerCase()
-        .includes(search.toLowerCase());
+    const keyword = search.toLowerCase().trim();
 
-      const matchesStatus =
-        statusFilter === "all" ||
-        String(device.active_flag) === statusFilter;
+    return devices
+      .filter((device) => {
+        const deviceName = String(device.device_name || "")
+          .trim()
+          .toLowerCase();
 
-      return matchesName && matchesStatus;
-    });
+        const deviceId = String(device.device_id || "")
+          .trim()
+          .toLowerCase();
+
+        const status = Number(device.active_flag);
+
+        const matchSearch =
+          deviceName.includes(keyword) ||
+          deviceId.includes(keyword);
+
+        const matchStatus =
+          statusFilter === "all" ||
+          (statusFilter === "active" && status === 1) ||
+          (statusFilter === "inactive" && status === 0);
+
+        return matchSearch && matchStatus;
+      })
+      .sort((a, b) => {
+        // Active ditampilkan terlebih dahulu
+        const statusA = Number(a.active_flag) === 1 ? 0 : 1;
+        const statusB = Number(b.active_flag) === 1 ? 0 : 1;
+
+        if (statusA !== statusB) {
+          return statusA - statusB;
+        }
+
+        // Urutkan berdasarkan Device ID
+        return String(a.device_id || "").localeCompare(
+          String(b.device_id || ""),
+          undefined,
+          { numeric: true, sensitivity: "base" }
+        );
+      });
   }, [devices, search, statusFilter]);
 
   // OPEN ADD MODAL
   const handleAdd = () => {
     setError("");
     setEditingDevice(null);
-    setForm({ device_name: "", active_flag: 1 });
+    setForm({
+      device_name: "",
+      active_flag: 1,
+    });
     setShowModal(true);
   };
 
@@ -82,11 +113,22 @@ export default function DevicePage() {
   const handleEdit = (device) => {
     setError("");
     setEditingDevice(device);
+
     setForm({
       device_name: device.device_name || "",
       active_flag: Number(device.active_flag),
     });
     setShowModal(true);
+  };
+
+  // HANDLE FORM INPUT
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    setForm((prev) => ({
+      ...prev,
+      [name]: name === "active_flag" ? Number(value) : value,
+    }));
   };
 
   // SAVE DEVICE
@@ -114,7 +156,6 @@ export default function DevicePage() {
       } else {
         await createDeviceApi(payload);
       }
-
       setShowModal(false);
       setEditingDevice(null);
 
@@ -126,70 +167,80 @@ export default function DevicePage() {
     }
   };
 
-  
-
   // CLOSE MODAL
   const handleCloseModal = () => {
     if (saving) return;
-
     setShowModal(false);
     setEditingDevice(null);
     setError("");
   };
 
-  // RENDER
+  // RENDER PAGE
   return (
-    <div className="page-wrapper category-page">
+    <div className="page-wrapper device-page">
       <div className="page-container">
+
         {/* ERROR */}
         {error && !showModal && (
-          <div className="alert alert-error category-alert">{error}</div>
+          <div className="alert alert-error device-alert">
+            {error}
+          </div>
         )}
 
-        {/* DEVICE TABLE CARD */}
-        <section className="card">
+        {/* DEVICE CARD */}
+        <div className="card device-table-card">
+
           {/* CARD HEADER */}
           <div className="card-header">
             <div>
-              <h2 className="card-title">Device List</h2>
-              <p className="card-description">Manage asset devices.</p>
+              <h3 className="card-title">
+                Device List
+              </h3>
+
+              <p className="card-description">
+                Manage asset devices.
+              </p>
             </div>
 
-            <div className="category-total">
+            <div className="device-total">
               <Monitor size={16} />
-              <span>{filteredDevices.length} Devices</span>
+              <span>
+                {filteredDevices.length} Devices
+              </span>
             </div>
           </div>
 
-          {/* SEARCH & FILTER */}
-          <div className="category-toolbar">
-            <div className="category-search">
-              <Search size={18} className="category-search-icon" />
+          {/* TOOLBAR */}
+          <div className="device-toolbar">
+
+            {/* SEARCH */}
+            <div className="device-search">
+              <Search
+                size={18}
+                className="device-search-icon"/>
 
               <input
                 type="text"
                 className="form-control"
                 placeholder="Search device..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
+                onChange={(e) => setSearch(e.target.value)}/>
             </div>
 
-            <div className="category-toolbar-actions">
+            {/* ACTIONS */}
+            <div className="device-toolbar-actions">
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={handleAdd}
-              >
+                onClick={handleAdd}>
                 <Plus size={18} />
                 Add Device
               </button>
 
               <select
-                className="form-control category-status-filter"
+                className="form-control device-status-filter"
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-              >
+                onChange={(e) => setStatusFilter(e.target.value)}>
                 <option value="all">All Status</option>
                 <option value="1">Active</option>
                 <option value="0">Inactive</option>
@@ -202,45 +253,60 @@ export default function DevicePage() {
             <table className="table">
               <thead>
                 <tr>
-                  <th className="category-id-column">ID</th>
-                  <th>Device Name</th>
-                  <th>Status</th>
-                  <th className="category-action-column">Action</th>
+                  <th className="device-id-column">
+                    ID Device
+                  </th>
+
+                  <th>
+                    Device Name
+                  </th>
+
+                  <th>
+                    Status
+                  </th>
+
+                  <th className="device-action-column">
+                    Action
+                  </th>
                 </tr>
               </thead>
 
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={4} className="category-table-message">
-                      Loading devices...
+                    <td colSpan={4} className="device-table-message">
+                      <div className="empty-state">
+                        <p>Loading devices...</p>
+                      </div>
                     </td>
                   </tr>
                 ) : filteredDevices.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="category-table-message">
+                    <td colSpan={4} className="device-table-message">
                       <div className="empty-state">
                         <Monitor size={32} />
-                        <h3>No device data found</h3>
+                        <p>No device data found</p>
                       </div>
                     </td>
                   </tr>
                 ) : (
                   filteredDevices.map((device) => {
-                    const isActive = Number(device.active_flag) === 1;
+                    const isActive =
+                      Number(device.active_flag) === 1;
 
                     return (
                       <tr key={device.device_id}>
-                        {/* ID */}
+
+                        {/* ID DEVICE */}
                         <td>
-                          <span className="category-id">
-                            {device.device_id}
+                          <span className="device-id">
+                            {formatCode(device.device_id)}
                           </span>
                         </td>
 
                         {/* DEVICE NAME */}
                         <td>
-                          <span className="category-name">
+                          <span className="device-name">
                             {device.device_name}
                           </span>
                         </td>
@@ -248,12 +314,10 @@ export default function DevicePage() {
                         {/* STATUS */}
                         <td>
                           <span
-                            className={`category-status-badge ${
-                              isActive
-                                ? "category-status-active"
-                                : "category-status-inactive"
-                            }`}
-                          >
+                            className={`device-status-badge ${isActive
+                              ? "device-status-active"
+                              : "device-status-inactive"
+                              }`}>
                             {isActive ? "Active" : "Inactive"}
                           </span>
                         </td>
@@ -263,14 +327,11 @@ export default function DevicePage() {
                           <div className="table-actions">
                             <button
                               type="button"
-                              className="btn-icon category-action-edit"
+                              className="btn-icon device-action-edit"
                               onClick={() => handleEdit(device)}
-                              title="Edit device"
-                              aria-label="Edit device"
-                            >
+                              title="Edit">
                               <Pencil size={16} />
                             </button>
-        
                           </div>
                         </td>
                       </tr>
@@ -282,121 +343,120 @@ export default function DevicePage() {
           </div>
 
           {/* TABLE FOOTER */}
-          <div className="category-table-footer">
+          <div className="device-table-footer">
             <span>
               Showing {filteredDevices.length} of {devices.length} devices
             </span>
           </div>
-        </section>
-      </div>
+        </div>
 
-      {/* ADD / EDIT MODAL */}
-      {showModal && (
-        <div className="modal-overlay" onClick={handleCloseModal}>
+        {/* ADD / EDIT MODAL */}
+        {showModal && (
           <div
-            className="modal category-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* MODAL HEADER */}
-            <div className="modal-header">
-              <div>
-                <h2 className="modal-title">
-                  {editingDevice ? "Edit Device" : "Add Device"}
-                </h2>
+            className="modal-overlay"
+            onClick={handleCloseModal}>
+            <div
+              className="modal device-modal"
+              onClick={(e) => e.stopPropagation()}>
 
-                <p className="category-modal-description">
-                  {editingDevice
-                    ? "Update asset device information."
-                    : "Add a new asset device."}
-                </p>
-              </div>
+              {/* MODAL HEADER */}
+              <div className="modal-header">
+                <div>
+                  <h2 className="modal-title">
+                    {editingDevice ? "Edit Device" : "Add Device"}
+                  </h2>
 
-              <button
-                type="button"
-                className="btn-icon"
-                onClick={handleCloseModal}
-                disabled={saving}
-                aria-label="Close modal"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            {/* MODAL BODY */}
-            <form onSubmit={handleSubmit}>
-              <div className="modal-body">
-                {error && (
-                  <div className="alert alert-error category-modal-alert">
-                    {error}
-                  </div>
-                )}
-
-                {/* DEVICE NAME */}
-                <div className="form-group">
-                  <label htmlFor="device_name">Device Name</label>
-
-                  <input
-                    id="device_name"
-                    type="text"
-                    className="form-control"
-                    value={form.device_name}
-                    onChange={(e) =>
-                      setForm({ ...form, device_name: e.target.value })
-                    }
-                    placeholder="Enter device name"
-                    maxLength={100}
-                    required
-                  />
+                  <p className="device-modal-description">
+                    {editingDevice
+                      ? "Update the device information."
+                      : "Add a new device to the system."}
+                  </p>
                 </div>
 
-                {/* STATUS */}
-                <div className="form-group">
-                  <label htmlFor="active_flag">Status</label>
-
-                  <select
-                    id="active_flag"
-                    className="form-control"
-                    value={form.active_flag}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        active_flag: Number(e.target.value),
-                      })
-                    }
-                  >
-                    <option value={1}>Active</option>
-                    <option value={0}>Inactive</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* MODAL FOOTER */}
-              <div className="modal-footer">
                 <button
                   type="button"
-                  className="btn btn-secondary"
+                  className="btn-icon"
                   onClick={handleCloseModal}
                   disabled={saving}
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={saving}
-                >
-                  {saving
-                    ? "Saving..."
-                    : editingDevice
-                      ? "Update Device"
-                      : "Save Device"}
+                  title="Close">
+                  <X size={20} />
                 </button>
               </div>
-            </form>
+
+              {/* MODAL FORM */}
+              <form onSubmit={handleSubmit}>
+                <div className="modal-body">
+
+                  {/* ERROR */}
+                  {error && (
+                    <div className="alert alert-error device-modal-alert">
+                      {error}
+                    </div>
+                  )}
+
+                  {/* DEVICE NAME */}
+                  <div className="form-group">
+                    <label htmlFor="device_name">
+                      Device Name
+                    </label>
+
+                    <input
+                      id="device_name"
+                      name="device_name"
+                      type="text"
+                      className="form-control"
+                      value={form.device_name}
+                      onChange={handleChange}
+                      placeholder="Enter device name"
+                      maxLength={100}
+                      required
+                    />
+                  </div>
+
+                  {/* STATUS */}
+                  <div className="form-group">
+                    <label htmlFor="active_flag">
+                      Status
+                    </label>
+
+                    <select
+                      id="active_flag"
+                      name="active_flag"
+                      className="form-control"
+                      value={form.active_flag}
+                      onChange={handleChange}>
+                      <option value={1}>Active</option>
+                      <option value={0}>Inactive</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* MODAL FOOTER */}
+                <div className="modal-footer">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={handleCloseModal}
+                    disabled={saving}>
+                    Cancel
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={saving}>
+                    {saving
+                      ? "Saving..."
+                      : editingDevice
+                        ? "Update"
+                        : "Save"}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

@@ -1,36 +1,15 @@
 
 import { useEffect, useMemo, useState } from "react";
-import {
-  Pencil,
-  Trash2,
-  Plus,
-  Search,
-  X,
-  Factory,
-} from "lucide-react";
-
-import {
-  getLines,
-  createLine,
-  updateLine,
-  deleteLine,
-} from "../api/lineApi.js";
-
-// ============================================
-// LINE PAGE
-// ============================================
+import { Pencil, Trash2, Plus, Search, X, Factory} from "lucide-react";
+import { getLines, createLine, updateLine, deleteLine} from "../api/lineApi.js";
 
 export default function LinePage() {
-  // STATE
   const [lines, setLines] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
   const [search, setSearch] = useState("");
-
   const [showModal, setShowModal] = useState(false);
   const [editingLine, setEditingLine] = useState(null);
-
   const [form, setForm] = useState({
     line_code: "",
     company_code: "",
@@ -45,10 +24,7 @@ export default function LinePage() {
 
   const [saving, setSaving] = useState(false);
 
-  // ============================================
   // FETCH LINES
-  // ============================================
-
   const fetchLines = async () => {
     setLoading(true);
     setError("");
@@ -59,10 +35,7 @@ export default function LinePage() {
       if (response.success) {
         setLines(response.data || []);
       } else {
-        setError(
-          response.message ||
-          "Failed to retrieve line data"
-        );
+        setError(response.message || "Failed to retrieve line data");
       }
     } catch (err) {
       setError(
@@ -79,67 +52,26 @@ export default function LinePage() {
     fetchLines();
   }, []);
 
-  // ============================================
   // SEARCH
-  // ============================================
-
   const filteredLines = useMemo(() => {
     const keyword = search.toLowerCase().trim();
 
     return lines.filter((line) => {
       return (
-        String(line.line_code || "")
-          .trim()
-          .toLowerCase()
-          .includes(keyword) ||
-
-        String(line.company_code || "")
-          .trim()
-          .toLowerCase()
-          .includes(keyword) ||
-
-        String(line.plant_code || "")
-          .trim()
-          .toLowerCase()
-          .includes(keyword) ||
-
-        String(line.bu_code || "")
-          .trim()
-          .toLowerCase()
-          .includes(keyword) ||
-
-        String(line.product_code || "")
-          .trim()
-          .toLowerCase()
-          .includes(keyword) ||
-
-        String(line.area_code || "")
-          .trim()
-          .toLowerCase()
-          .includes(keyword) ||
-
-        String(line.line_name || "")
-          .trim()
-          .toLowerCase()
-          .includes(keyword) ||
-
-        String(line.line_category || "")
-          .trim()
-          .toLowerCase()
-          .includes(keyword) ||
-
-        String(line.flag || "")
-          .trim()
-          .toLowerCase()
-          .includes(keyword)
+        String(line.line_code || "").trim().toLowerCase().includes(keyword) ||
+        String(line.company_code || "").trim().toLowerCase().includes(keyword) ||
+        String(line.plant_code || "").trim().toLowerCase().includes(keyword) ||
+        String(line.bu_code || "").trim().toLowerCase().includes(keyword) ||
+        String(line.product_code || "").trim().toLowerCase().includes(keyword) ||
+        String(line.area_code || "").trim().toLowerCase().includes(keyword) ||
+        String(line.line_name || "").trim().toLowerCase().includes(keyword) ||
+        String(line.line_category || "").trim().toLowerCase().includes(keyword) ||
+        String(line.flag || "").trim().toLowerCase().includes(keyword)
       );
     });
   }, [lines, search]);
 
-  // ============================================
   // OPEN ADD MODAL
-  // ============================================
-
   const handleAdd = () => {
     setEditingLine(null);
 
@@ -159,10 +91,7 @@ export default function LinePage() {
     setShowModal(true);
   };
 
-  // ============================================
   // OPEN EDIT MODAL
-  // ============================================
-
   const handleEdit = (line) => {
     setEditingLine(line);
 
@@ -182,10 +111,7 @@ export default function LinePage() {
     setShowModal(true);
   };
 
-  // ============================================
   // HANDLE FORM INPUT
-  // ============================================
-
   const handleChange = (e) => {
     const { name, value } = e.target;
 
@@ -195,10 +121,7 @@ export default function LinePage() {
     }));
   };
 
-  // ============================================
   // SAVE LINE
-  // ============================================
-
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -251,8 +174,6 @@ export default function LinePage() {
           flag: payload.flag,
         };
 
-        console.log("UPDATE PAYLOAD:", updatePayload);
-
         await updateLine(
           String(editingLine.line_code).trim(),
           updatePayload
@@ -276,10 +197,7 @@ export default function LinePage() {
     }
   };
 
-  // ============================================
   // DELETE LINE
-  // ============================================
-
   const handleDelete = async (line) => {
     const confirmed = window.confirm(
       `Are you sure you want to permanently delete line "${String(line.line_name || "").trim()}" (${String(line.line_code || "").trim()})?`
@@ -291,7 +209,6 @@ export default function LinePage() {
 
     try {
       await deleteLine(String(line.line_code).trim());
-
       await fetchLines();
     } catch (err) {
       setError(
@@ -302,10 +219,7 @@ export default function LinePage() {
     }
   };
 
-  // ============================================
   // CLOSE MODAL
-  // ============================================
-
   const handleCloseModal = () => {
     if (saving) return;
 
@@ -314,9 +228,10 @@ export default function LinePage() {
     setError("");
   };
 
-  // ============================================
-  // RENDER
-  // ============================================
+  // STATUS
+  const isActive = (flag) => {
+    return String(flag || "").trim().toUpperCase() === "A";
+  };
 
   return (
     <div className="page-wrapper line-page">
@@ -332,12 +247,10 @@ export default function LinePage() {
         {/* LINE CARD */}
         <div className="card line-table-card">
 
-          {/* CARD HEADER */}
+          {/* HEADER */}
           <div className="card-header">
             <div>
-              <h3 className="card-title">
-                Line List
-              </h3>
+              <h3 className="card-title">Line List</h3>
 
               <p className="card-description">
                 Manage production lines and their organizational information.
@@ -346,21 +259,16 @@ export default function LinePage() {
 
             <div className="line-total">
               <Factory size={16} />
-              <span>
-                {filteredLines.length} Lines
-              </span>
+              <span>{filteredLines.length} Lines</span>
             </div>
           </div>
 
           {/* TOOLBAR */}
           <div className="line-toolbar">
-
-            {/* SEARCH */}
             <div className="line-search">
               <Search
                 size={18}
-                className="line-search-icon"
-              />
+                className="line-search-icon"/>
 
               <input
                 type="text"
@@ -371,13 +279,11 @@ export default function LinePage() {
               />
             </div>
 
-            {/* ACTIONS */}
             <div className="line-toolbar-actions">
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={handleAdd}
-              >
+                onClick={handleAdd}>
                 <Plus size={18} />
                 Add Line
               </button>
@@ -398,19 +304,14 @@ export default function LinePage() {
                   <th>Area Code</th>
                   <th>Line Category</th>
                   <th>Status</th>
-                  <th className="line-action-column">
-                    Action
-                  </th>
+                  <th className="line-action-column">Action</th>
                 </tr>
               </thead>
 
               <tbody>
                 {loading ? (
                   <tr>
-                    <td
-                      colSpan={10}
-                      className="line-table-message"
-                    >
+                    <td colSpan={10} className="line-table-message">
                       <div className="empty-state">
                         <p>Loading lines...</p>
                       </div>
@@ -418,91 +319,52 @@ export default function LinePage() {
                   </tr>
                 ) : filteredLines.length === 0 ? (
                   <tr>
-                    <td
-                      colSpan={10}
-                      className="line-table-message"
-                    >
+                    <td colSpan={10} className="line-table-message">
                       <div className="empty-state">
                         <Factory size={32} />
-
-                        <p>
-                          No line data found
-                        </p>
+                        <p>No line data found</p>
                       </div>
                     </td>
                   </tr>
                 ) : (
                   filteredLines.map((line) => (
                     <tr key={line.line_code}>
-
-                      {/* LINE CODE */}
                       <td>
                         <span className="line-code">
                           {String(line.line_code || "").trim()}
                         </span>
                       </td>
 
-                      {/* LINE NAME */}
                       <td>
                         <span className="line-name">
                           {String(line.line_name || "").trim()}
                         </span>
                       </td>
 
-                      {/* COMPANY CODE */}
-                      <td>
-                        {String(line.company_code || "").trim()}
-                      </td>
+                      <td>{String(line.company_code || "").trim()}</td>
+                      <td>{String(line.plant_code || "").trim()}</td>
+                      <td>{String(line.bu_code || "").trim()}</td>
+                      <td>{String(line.product_code || "").trim()}</td>
+                      <td>{String(line.area_code || "").trim()}</td>
+                      <td>{String(line.line_category || "").trim()}</td>
 
-                      {/* PLANT CODE */}
-                      <td>
-                        {String(line.plant_code || "").trim()}
-                      </td>
-
-                      {/* BU CODE */}
-                      <td>
-                        {String(line.bu_code || "").trim()}
-                      </td>
-
-                      {/* PRODUCT CODE */}
-                      <td>
-                        {String(line.product_code || "").trim()}
-                      </td>
-
-                      {/* AREA CODE */}
-                      <td>
-                        {String(line.area_code || "").trim()}
-                      </td>
-
-                      {/* LINE CATEGORY */}
-                      <td>
-                        {String(line.line_category || "").trim()}
-                      </td>
-
-                      {/* FLAG */}
                       <td>
                         <span
-                          className={
-                            String(line.flag || "").trim().toUpperCase() === "A"
-                              ? "status-badge status-active"
-                              : "status-badge status-inactive"
-                          }
-                        >
-                          {String(line.flag || "").trim().toUpperCase() === "A"
-                            ? "Active"
-                            : "Nonactive"}
+                          className={`line-status-badge ${isActive(line.flag)
+                              ? "line-status-active"
+                              : "line-status-inactive"
+                            }`}>
+                          {isActive(line.flag) ? "Active" : "Nonactive"}
                         </span>
                       </td>
 
-                      {/* ACTION */}
                       <td>
                         <div className="table-actions">
                           <button
                             type="button"
                             className="btn-icon line-action-edit"
                             onClick={() => handleEdit(line)}
-                            title="Edit"
-                          >
+                            title="Edit">
                             <Pencil size={16} />
                           </button>
 
@@ -510,8 +372,7 @@ export default function LinePage() {
                             type="button"
                             className="btn-icon line-action-delete"
                             onClick={() => handleDelete(line)}
-                            title="Delete"
-                          >
+                            title="Delete">
                             <Trash2 size={16} />
                           </button>
                         </div>
@@ -523,7 +384,7 @@ export default function LinePage() {
             </table>
           </div>
 
-          {/* TABLE FOOTER */}
+          {/* FOOTER */}
           <div className="line-table-footer">
             <span>
               Showing {filteredLines.length} of {lines.length} lines
@@ -535,13 +396,10 @@ export default function LinePage() {
         {showModal && (
           <div
             className="modal-overlay"
-            onClick={handleCloseModal}
-          >
+            onClick={handleCloseModal}>
             <div
               className="modal line-modal"
-              onClick={(e) => e.stopPropagation()}
-            >
-
+              onClick={(e) => e.stopPropagation()}>
               {/* MODAL HEADER */}
               <div className="modal-header">
                 <div>
@@ -561,22 +419,15 @@ export default function LinePage() {
                   className="btn-icon"
                   onClick={handleCloseModal}
                   disabled={saving}
-                  title="Close"
-                >
+                  title="Close">
                   <X size={20} />
                 </button>
               </div>
 
-              {/* MODAL BODY */}
               <form onSubmit={handleSubmit}>
                 <div className="modal-body">
-
-                  {/* LINE CODE */}
                   <div className="form-group">
-                    <label htmlFor="line_code">
-                      Line Code
-                    </label>
-
+                    <label htmlFor="line_code">Line Code</label>
                     <input
                       id="line_code"
                       name="line_code"
@@ -590,12 +441,8 @@ export default function LinePage() {
                     />
                   </div>
 
-                  {/* LINE NAME */}
                   <div className="form-group">
-                    <label htmlFor="line_name">
-                      Line Name
-                    </label>
-
+                    <label htmlFor="line_name">Line Name</label>
                     <input
                       id="line_name"
                       name="line_name"
@@ -609,12 +456,8 @@ export default function LinePage() {
                     />
                   </div>
 
-                  {/* COMPANY CODE */}
                   <div className="form-group">
-                    <label htmlFor="company_code">
-                      Company Code
-                    </label>
-
+                    <label htmlFor="company_code">Company Code</label>
                     <input
                       id="company_code"
                       name="company_code"
@@ -628,12 +471,8 @@ export default function LinePage() {
                     />
                   </div>
 
-                  {/* PLANT CODE */}
                   <div className="form-group">
-                    <label htmlFor="plant_code">
-                      Plant Code
-                    </label>
-
+                    <label htmlFor="plant_code">Plant Code</label>
                     <input
                       id="plant_code"
                       name="plant_code"
@@ -647,12 +486,8 @@ export default function LinePage() {
                     />
                   </div>
 
-                  {/* BU CODE */}
                   <div className="form-group">
-                    <label htmlFor="bu_code">
-                      BU Code
-                    </label>
-
+                    <label htmlFor="bu_code">BU Code</label>
                     <input
                       id="bu_code"
                       name="bu_code"
@@ -666,12 +501,8 @@ export default function LinePage() {
                     />
                   </div>
 
-                  {/* PRODUCT CODE */}
                   <div className="form-group">
-                    <label htmlFor="product_code">
-                      Product Code
-                    </label>
-
+                    <label htmlFor="product_code">Product Code</label>
                     <input
                       id="product_code"
                       name="product_code"
@@ -685,12 +516,8 @@ export default function LinePage() {
                     />
                   </div>
 
-                  {/* AREA CODE */}
                   <div className="form-group">
-                    <label htmlFor="area_code">
-                      Area Code
-                    </label>
-
+                    <label htmlFor="area_code">Area Code</label>
                     <input
                       id="area_code"
                       name="area_code"
@@ -704,12 +531,8 @@ export default function LinePage() {
                     />
                   </div>
 
-                  {/* LINE CATEGORY */}
                   <div className="form-group">
-                    <label htmlFor="line_category">
-                      Line Category
-                    </label>
-
+                    <label htmlFor="line_category">Line Category</label>
                     <input
                       id="line_category"
                       name="line_category"
@@ -723,20 +546,15 @@ export default function LinePage() {
                     />
                   </div>
 
-                  {/* FLAG */}
                   <div className="form-group">
-                    <label htmlFor="flag">
-                      Status
-                    </label>
-
+                    <label htmlFor="flag">Status</label>
                     <select
                       id="flag"
                       name="flag"
                       className="form-control"
                       value={form.flag}
                       onChange={handleChange}
-                      required
-                    >
+                      required>
                       <option value="A">Active</option>
                       <option value="N">Nonactive</option>
                     </select>
@@ -749,16 +567,14 @@ export default function LinePage() {
                     type="button"
                     className="btn btn-secondary"
                     onClick={handleCloseModal}
-                    disabled={saving}
-                  >
+                    disabled={saving}>
                     Cancel
                   </button>
 
                   <button
                     type="submit"
                     className="btn btn-primary"
-                    disabled={saving}
-                  >
+                    disabled={saving}>
                     {saving
                       ? "Saving..."
                       : editingLine

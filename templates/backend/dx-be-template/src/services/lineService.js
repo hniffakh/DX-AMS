@@ -4,10 +4,6 @@ import { ValidationError } from "../errors/ValidationError.js";
 import { NotFoundError } from "../errors/NotFoundError.js";
 import { AppError } from "../errors/AppError.js";
 
-// ============================================
-// VALIDATION HELPERS
-// ============================================
-
 // VALIDATE TEXT
 const validateText = (value, fieldName, maxLength) => {
   if (

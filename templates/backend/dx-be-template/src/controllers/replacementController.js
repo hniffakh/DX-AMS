@@ -1,4 +1,4 @@
-import { getReplacementOptionsService, getReplacementsService, getAssetHistoryService, createReplacementService, approveReplacementService, rejectReplacementService, cancelReplacementService} from "../services/replacementService.js";
+import { getReplacementOptionsService, getReplacementsService, getAssetHistoryService, createReplacementService, changeReplacementStatusService} from "../services/replacementService.js";
 import { ValidationError } from "../errors/ValidationError.js";
 import { HTTP_STATUS } from "../constants/httpStatusCodes.js";
 
@@ -53,47 +53,27 @@ export const createReplacement = async (req, res, next) => {
       data: req.validated,
       username: req.user.username,
     });
-    ok(res, "Pengajuan berhasil dibuat", data);
+    ok(res, `Pengajuan ${data.req_code} berhasil dibuat`, data);
   } catch (error) {
     next(error);
   }
 };
 
-export const approveReplacement = async (req, res, next) => {
+const changeStatus = (to, message) => async (req, res, next) => {
   try {
-    const data = await approveReplacementService({
+    const data = await changeReplacementStatusService({
       id: parseId(req.params.id),
-      note: req.validated.review_note || null,
-      username: req.user.username,
-    });
-    ok(res, "Pengajuan berhasil disetujui", data);
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const rejectReplacement = async (req, res, next) => {
-  try {
-    const data = await rejectReplacementService({
-      id: parseId(req.params.id),
-      note: req.validated.review_note,
-      username: req.user.username,
-    });
-    ok(res, "Pengajuan berhasil ditolak", data);
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const cancelReplacement = async (req, res, next) => {
-  try {
-    const data = await cancelReplacementService({
-      id: parseId(req.params.id),
+      to,
+      note: req.validated?.note || null,
       username: req.user.username,
       isAdmin: isAdmin(req),
     });
-    ok(res, "Pengajuan berhasil dibatalkan", data);
+    ok(res, message, data);
   } catch (error) {
     next(error);
   }
 };
+
+export const progressReplacement = changeStatus("ON_PROGRESS", "Pengajuan sedang dicek (On Progress)");
+export const closeReplacement = changeStatus("CLOSE", "Pengajuan selesai (Close)");
+export const cancelReplacement = changeStatus("CANCEL", "Pengajuan dibatalkan (Cancel)");

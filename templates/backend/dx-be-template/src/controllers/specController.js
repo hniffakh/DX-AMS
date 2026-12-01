@@ -1,7 +1,6 @@
 import { getAllSpecsService, getSpecByIdService, createSpecService, updateSpecService, deleteSpecService} from "../services/specService.js";
 import { HTTP_STATUS } from "../constants/httpStatusCodes.js";
 
-// GET ALL SPECS
 export const getAllSpecs = async (req, res, next) => {
   try {
     const result = await getAllSpecsService();
@@ -16,7 +15,6 @@ export const getAllSpecs = async (req, res, next) => {
   }
 };
 
-// GET SPEC BY ID
 export const getSpecById = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -33,20 +31,25 @@ export const getSpecById = async (req, res, next) => {
   }
 };
 
-// CREATE SPEC
 export const createSpec = async (req, res, next) => {
   try {
     const {
+      device_id,
+      brand,
       spec_name,
-      lifetime_start,
-      lifetime_end,
+      lifetime_year,
+      order_point,
+      order_qty,
       active_flag = 1,
     } = req.validated;
 
     const result = await createSpecService({
+      deviceId: device_id,
+      brand,
       specName: spec_name,
-      lifetimeStart: lifetime_start,
-      lifetimeEnd: lifetime_end,
+      lifetimeYear: lifetime_year,
+      orderPoint: order_point,
+      orderQty: order_qty,
       activeFlag: active_flag,
       username: req.user.username,
     });
@@ -61,23 +64,28 @@ export const createSpec = async (req, res, next) => {
   }
 };
 
-// UPDATE SPEC
 export const updateSpec = async (req, res, next) => {
   try {
     const { id } = req.params;
 
     const {
+      device_id,
+      brand,
       spec_name,
-      lifetime_start,
-      lifetime_end,
+      lifetime_year,
+      order_point,
+      order_qty,
       active_flag,
     } = req.validated;
 
     const result = await updateSpecService({
       specId: id,
+      deviceId: device_id,
+      brand,
       specName: spec_name,
-      lifetimeStart : lifetime_start,
-      lifetimeEnd : lifetime_end,
+      lifetimeYear: lifetime_year,
+      orderPoint: order_point,
+      orderQty: order_qty,
       activeFlag: active_flag,
       username: req.user.username,
     });
@@ -92,7 +100,6 @@ export const updateSpec = async (req, res, next) => {
   }
 };
 
-// DELETE SPEC (SOFT DELETE)
 export const deleteSpec = async (req, res, next) => {
   try {
     const { id } = req.params;

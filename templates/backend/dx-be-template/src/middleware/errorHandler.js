@@ -5,7 +5,6 @@ import { AppError } from "../errors/AppError.js";
  * Centralized Global Error Handler
  */
 export const errorHandler = (err, req, res, _next) => {
-  // Operational errors yang diketahui (AppError, ValidationError, UnauthorizedError)
   if (err instanceof AppError) {
     const responseBody = {
       success: false,

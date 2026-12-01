@@ -1,6 +1,5 @@
 import sql, { getPool } from "../config/db.js";
 
-// SESUAIKAN dengan nilai current_status "tersedia" di dx_ams_t_asset (lihat langkah 4)
 export const STATUS_AVAILABLE = "Available";
 
 // REVISI 1: tanpa join stok/aset/OPOQ, hanya data device

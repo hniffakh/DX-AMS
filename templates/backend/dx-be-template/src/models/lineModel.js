@@ -1,6 +1,5 @@
 import sql, { getPool } from "../config/db.js";
 
-// GET ALL LINES
 export const findAllLines = async () => {
   const pool = await getPool();
 
@@ -26,7 +25,6 @@ export const findAllLines = async () => {
   return result.recordset;
 };
 
-// GET LINE BY CODE
 export const findLineByCode = async (lineCode) => {
   const pool = await getPool();
 
@@ -55,7 +53,6 @@ export const findLineByCode = async (lineCode) => {
   return result.recordset[0] || null;
 };
 
-// FIND LINE BY NAME
 export const findLineByName = async (
   lineName,
   excludeCode = null
@@ -83,7 +80,6 @@ export const findLineByName = async (
   return result.recordset[0] || null;
 };
 
-// CREATE LINE
 export const insertLine = async ({
   lineCode,
   companyCode,
@@ -142,7 +138,6 @@ export const insertLine = async ({
   return await findLineByCode(lineCode);
 };
 
-// UPDATE LINE
 export const updateLine = async ({
   oldLineCode,
   newLineCode,
@@ -193,7 +188,6 @@ export const updateLine = async ({
   return result.recordset[0].affected_rows > 0;
 };
 
-// DELETE LINE
 export const deleteLine = async (lineCode) => {
   const pool = await getPool();
 

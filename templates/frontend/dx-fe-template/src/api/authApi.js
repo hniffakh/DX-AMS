@@ -8,3 +8,9 @@ export const loginApi = async (username, password) => {
 
   return response.data;
 };
+
+export const registerApi = async (payload) => {
+  const response = await apiClient.post("/api/auth/register", payload);
+
+  return response.data;
+};

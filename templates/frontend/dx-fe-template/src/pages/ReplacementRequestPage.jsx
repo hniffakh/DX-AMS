@@ -1,43 +1,58 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Search, X, Check, Ban, ArrowLeftRight } from "lucide-react";
-import {
-  getReplacementOptions,
-  getReplacements,
-  createReplacement,
-  approveReplacement,
-  rejectReplacement,
-  cancelReplacement,
-} from "../api/replacementApi.js";
+import { Plus, Search, X, Check, Info, ArrowLeftRight } from "lucide-react";
+import { getReplacementOptions, getReplacements, createReplacement, progressReplacement, closeReplacement, cancelReplacement} from "../api/replacementApi.js";
 
 const STATUS = {
-  PENDING: { label: "Pending", cls: "rr-status-pending" },
-  APPROVED: { label: "Disetujui", cls: "rr-status-approved" },
-  REJECTED: { label: "Ditolak", cls: "rr-status-rejected" },
-  CANCELLED: { label: "Dibatalkan", cls: "rr-status-cancelled" },
+  OPEN: { label: "Open", sub: "Request", cls: "rr-status-pending" },
+  ON_PROGRESS: { label: "On Progress", sub: "Check", cls: "rr-status-progress" },
+  CLOSE: { label: "Close", sub: "Solved", cls: "rr-status-approved" },
+  CANCEL: { label: "Cancel", sub: "Tidak jadi", cls: "rr-status-cancelled" },
 };
 
-const EMPTY_FORM = { device_id: "", line_code: "", old_asset_info: "", quantity: 1, reason: "" };
+const ACTION_TEXT = {
+  progress: {
+    title: "On Progress (Check)",
+    desc: "The submission is being reviewed by the PIC..",
+    noteLabel: "PIC Notes (opsional)",
+    button: "Set On Progress",
+    btnCls: "btn-primary",
+  },
+  close: {
+    title: "Close (Solved)",
+    desc: "The submission has been processed..",
+    noteLabel: "PIC action (wajib): actions taken",
+    button: "Close",
+    btnCls: "btn-success",
+  },
+  cancel: {
+    title: "Cancel",
+    desc: "Submission cancelled.",
+    noteLabel: "Reason for cancellation (opsional)",
+    button: "Cancel Submission",
+    btnCls: "btn-danger",
+  },
+};
 
+const EMPTY_FORM = { asset_id: "", line_code: "", reason: "" };
+const reqCode = (id) => `REQ-${String(id).padStart(3, "0")}`;
+const specLabel = (x) => [x?.brand, x?.spec_name].filter(Boolean).join(" ").trim();
+const norm = (v) => String(v || "").trim().toLowerCase();
 const errMessage = (err, fallback) => err.response?.data?.message || err.message || fallback;
 
 export default function ReplacementRequestPage() {
-  const role = (sessionStorage.getItem("role") || "").trim().toLowerCase();
+  const isAdmin = norm(sessionStorage.getItem("role")) === "admin";
   const username = (sessionStorage.getItem("username") || "").trim();
-  const isAdmin = role === "admin";
-
   const [rows, setRows] = useState([]);
-  const [options, setOptions] = useState({ devices: [], lines: [] });
+  const [options, setOptions] = useState({ assets: [], lines: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
-  const [review, setReview] = useState(null); // { row, action: "approve" | "reject" }
-  const [reviewNote, setReviewNote] = useState("");
+  const [action, setAction] = useState(null);
+  const [note, setNote] = useState("");
   const [modalError, setModalError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -47,9 +62,9 @@ export default function ReplacementRequestPage() {
     try {
       const res = await getReplacements();
       if (res.success) setRows(res.data || []);
-      else setError(res.message || "Gagal mengambil data pengajuan");
+      else setError(res.message || "Failed to retrieve submission data");
     } catch (err) {
-      setError(errMessage(err, "Gagal mengambil data pengajuan"));
+      setError(errMessage(err, "Failed to retrieve submission data"));
     } finally {
       setLoading(false);
     }
@@ -58,9 +73,9 @@ export default function ReplacementRequestPage() {
   const loadOptions = async () => {
     try {
       const res = await getReplacementOptions();
-      if (res.success) setOptions(res.data);
+      if (res.success) setOptions({ assets: res.data?.assets || [], lines: res.data?.lines || [] });
     } catch (err) {
-      setError(errMessage(err, "Gagal mengambil daftar device dan line"));
+      setError(errMessage(err, "Failed to retrieve the list of assets and lines"));
     }
   };
 
@@ -73,10 +88,10 @@ export default function ReplacementRequestPage() {
     const count = (s) => rows.filter((r) => r.status === s).length;
     return {
       all: rows.length,
-      PENDING: count("PENDING"),
-      APPROVED: count("APPROVED"),
-      REJECTED: count("REJECTED"),
-      CANCELLED: count("CANCELLED"),
+      OPEN: count("OPEN"),
+      ON_PROGRESS: count("ON_PROGRESS"),
+      CLOSE: count("CLOSE"),
+      CANCEL: count("CANCEL"),
     };
   }, [rows]);
 
@@ -85,14 +100,28 @@ export default function ReplacementRequestPage() {
     return rows.filter((r) => {
       if (statusFilter !== "all" && r.status !== statusFilter) return false;
       if (!q) return true;
-      return [r.device_name, r.line_name, r.line_code, r.reason, r.requested_by, r.old_asset_info]
-        .some((v) => String(v || "").toLowerCase().includes(q));
+      return [
+        reqCode(r.request_id), r.asset_id, r.device_name, specLabel(r),
+        r.line_name, r.line_code, r.reason, r.requested_by, r.pic_by, r.pic_action,
+      ].some((v) => String(v || "").toLowerCase().includes(q));
     });
   }, [rows, search, statusFilter]);
 
   const flash = (msg) => {
     setNotice(msg);
     setTimeout(() => setNotice(""), 4000);
+  };
+
+  // Aset yang dipilih di form
+  const selectedAsset = options.assets.find((a) => norm(a.asset_id) === norm(form.asset_id));
+
+  const pickAsset = (value) => {
+    const asset = options.assets.find((a) => norm(a.asset_id) === norm(value));
+    setForm((prev) => ({
+      ...prev,
+      asset_id: asset ? asset.asset_id : value,
+      line_code: asset?.line_code ? asset.line_code : prev.line_code,
+    }));
   };
 
   const openCreate = () => {
@@ -104,97 +133,69 @@ export default function ReplacementRequestPage() {
   const closeModals = () => {
     if (saving) return;
     setShowCreate(false);
-    setReview(null);
-    setReviewNote("");
+    setAction(null);
+    setNote("");
     setModalError("");
   };
 
   const handleCreate = async (e) => {
     e.preventDefault();
-    const qty = Number(form.quantity);
 
-    if (!form.device_id) return setModalError("Device wajib dipilih");
-    if (!Number.isInteger(qty) || qty < 1) return setModalError("Jumlah minimal 1");
-    if (form.reason.trim().length < 5) return setModalError("Alasan minimal 5 karakter");
+    if (!selectedAsset) return setModalError("Select an asset ID from the list (or scan the asset QR code)");
+    if (form.reason.trim().length < 3) return setModalError("Reason must be at least 3 characters long");
 
     setSaving(true);
     setModalError("");
     try {
-      await createReplacement({
-        device_id: Number(form.device_id),
+      const res = await createReplacement({
+        asset_id: selectedAsset.asset_id,
         line_code: form.line_code || null,
-        old_asset_info: form.old_asset_info.trim() || null,
-        quantity: qty,
         reason: form.reason.trim(),
       });
       setShowCreate(false);
-      flash("Pengajuan berhasil dikirim dan menunggu persetujuan admin.");
+      flash(`Pengajuan ${res.data?.req_code || ""} successfully created with a status of Open.`);
       await load();
     } catch (err) {
-      setModalError(errMessage(err, "Gagal mengirim pengajuan"));
+      setModalError(errMessage(err, "Failed to create submission"));
     } finally {
       setSaving(false);
     }
   };
 
-  const openReview = (row, action) => {
-    setReview({ row, action });
-    setReviewNote("");
+  const openAction = (row, type) => {
+    setAction({ row, type });
+    setNote("");
     setModalError("");
   };
 
-  const handleReview = async (e) => {
+  const handleAction = async (e) => {
     e.preventDefault();
-    const { row, action } = review;
-    const note = reviewNote.trim();
+    const { row, type } = action;
+    const text = note.trim();
 
-    if (action === "reject" && note.length < 3) {
-      return setModalError("Alasan penolakan wajib diisi (minimal 3 karakter)");
+    if (type === "close" && text.length < 3) {
+      return setModalError("The PIC action field must be filled in (minimum 3 characters)");
     }
 
     setSaving(true);
     setModalError("");
     try {
-      if (action === "approve") {
-        await approveReplacement(row.request_id, { review_note: note || null });
-      } else {
-        await rejectReplacement(row.request_id, { review_note: note });
-      }
-      setReview(null);
-      flash(action === "approve" ? "Pengajuan disetujui. Stok di OPOQ sudah dikurangi." : "Pengajuan ditolak.");
+      const payload = { note: text || null };
+      if (type === "progress") await progressReplacement(row.request_id, payload);
+      if (type === "close") await closeReplacement(row.request_id, payload);
+      if (type === "cancel") await cancelReplacement(row.request_id, payload);
+
+      setAction(null);
+      flash(`${reqCode(row.request_id)}: ${ACTION_TEXT[type].title}.`);
       await load();
     } catch (err) {
-      setModalError(errMessage(err, "Gagal memproses pengajuan"));
+      setModalError(errMessage(err, "Failed to change the submission status"));
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleCancel = async (row) => {
-    if (!window.confirm(`Batalkan pengajuan ${row.device_name} (${row.quantity} unit)?`)) return;
-    setError("");
-    try {
-      await cancelReplacement(row.request_id);
-      flash("Pengajuan dibatalkan.");
-      await load();
-    } catch (err) {
-      setError(errMessage(err, "Gagal membatalkan pengajuan"));
     }
   };
 
   const colCount = isAdmin ? 9 : 8;
-
-  // Info stok untuk modal persetujuan
-  const reviewRow = review?.row;
-  const stockNow = Number(reviewRow?.current_stock) || 0;
-  const stockAfter = stockNow - (Number(reviewRow?.quantity) || 0);
-  const stockProblem =
-    review?.action === "approve" &&
-    (!Number(reviewRow?.has_opoq)
-      ? "Stok device ini belum diatur di halaman OPOQ."
-      : stockAfter < 0
-        ? `Stok tidak cukup (tersedia ${stockNow}, diminta ${reviewRow.quantity}).`
-        : "");
 
   return (
     <div className="page-wrapper rr-page">
@@ -205,20 +206,20 @@ export default function ReplacementRequestPage() {
         {/* RINGKASAN */}
         <div className="rr-stats">
           <div className="card rr-stat">
-            <span className="rr-stat-label">Menunggu Persetujuan</span>
-            <span className="rr-stat-value rr-text-pending">{summary.PENDING}</span>
+            <span className="rr-stat-label">Open (Request)</span>
+            <span className="rr-stat-value rr-text-pending">{summary.OPEN}</span>
           </div>
           <div className="card rr-stat">
-            <span className="rr-stat-label">Disetujui</span>
-            <span className="rr-stat-value rr-text-approved">{summary.APPROVED}</span>
+            <span className="rr-stat-label">On Progress (Check)</span>
+            <span className="rr-stat-value rr-text-progress">{summary.ON_PROGRESS}</span>
           </div>
           <div className="card rr-stat">
-            <span className="rr-stat-label">Ditolak</span>
-            <span className="rr-stat-value rr-text-rejected">{summary.REJECTED}</span>
+            <span className="rr-stat-label">Close (Solved)</span>
+            <span className="rr-stat-value rr-text-approved">{summary.CLOSE}</span>
           </div>
           <div className="card rr-stat">
-            <span className="rr-stat-label">Dibatalkan</span>
-            <span className="rr-stat-value rr-text-cancelled">{summary.CANCELLED}</span>
+            <span className="rr-stat-label">Cancel</span>
+            <span className="rr-stat-value rr-text-cancelled">{summary.CANCEL}</span>
           </div>
         </div>
 
@@ -228,8 +229,8 @@ export default function ReplacementRequestPage() {
               <h2 className="card-title">Replacement Request</h2>
               <p className="card-description">
                 {isAdmin
-                  ? "Tinjau dan setujui pengajuan penggantian device dari user."
-                  : "Ajukan penggantian device dan pantau status pengajuan Anda."}
+                  ? "Review, complete, or cancel an asset replacement request."
+                  : "Submit an asset replacement request and track the status of your request."}
               </p>
             </div>
             <div className="rr-total">
@@ -237,7 +238,7 @@ export default function ReplacementRequestPage() {
                 {isAdmin ? "Admin" : "User"}
               </span>
               <ArrowLeftRight size={16} />
-              <span>{filtered.length} Pengajuan</span>
+              <span>{filtered.length} Submission</span>
             </div>
           </div>
 
@@ -247,7 +248,7 @@ export default function ReplacementRequestPage() {
               <input
                 type="text"
                 className="form-control"
-                placeholder="Cari device, line, alasan, pemohon..."
+                placeholder="Search ID req, ID asset, line, reason..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -256,18 +257,17 @@ export default function ReplacementRequestPage() {
             <div className="rr-toolbar-actions">
               <button type="button" className="btn btn-primary" onClick={openCreate}>
                 <Plus size={18} />
-                Ajukan Penggantian
+                Add Request
               </button>
               <select
                 className="form-control rr-filter"
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-              >
-                <option value="all">Semua ({summary.all})</option>
-                <option value="PENDING">Pending ({summary.PENDING})</option>
-                <option value="APPROVED">Disetujui ({summary.APPROVED})</option>
-                <option value="REJECTED">Ditolak ({summary.REJECTED})</option>
-                <option value="CANCELLED">Dibatalkan ({summary.CANCELLED})</option>
+                onChange={(e) => setStatusFilter(e.target.value)}>
+                <option value="all">All ({summary.all})</option>
+                <option value="OPEN">Open ({summary.OPEN})</option>
+                <option value="ON_PROGRESS">On Progress ({summary.ON_PROGRESS})</option>
+                <option value="CLOSE">Close ({summary.CLOSE})</option>
+                <option value="CANCEL">Cancel ({summary.CANCEL})</option>
               </select>
             </div>
           </div>
@@ -276,95 +276,97 @@ export default function ReplacementRequestPage() {
             <table className="table">
               <thead>
                 <tr>
-                  <th>No</th>
-                  <th>Tanggal</th>
-                  <th>Device</th>
+                  <th>ID Req</th>
+                  <th>ID Asset</th>
                   <th>Line</th>
-                  <th>Jumlah</th>
-                  <th>Alasan</th>
-                  {isAdmin && <th>Pemohon</th>}
-                  <th>Status</th>
+                  <th>Reason</th>
+                  <th>Status Doc</th>
+                  <th>PIC Action</th>
+                  <th>Date</th>
+                  {isAdmin && <th>Applicant</th>}
                   <th>Action</th>
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={colCount} className="rr-table-message">Loading pengajuan...</td>
+                    <td colSpan={colCount} className="rr-table-message">Loading submission...</td>
                   </tr>
                 ) : filtered.length === 0 ? (
                   <tr>
                     <td colSpan={colCount} className="rr-table-message">
                       <div className="empty-state">
                         <ArrowLeftRight size={32} />
-                        <h3>Belum ada pengajuan</h3>
+                        <h3>No submissions yet</h3>
                       </div>
                     </td>
                   </tr>
                 ) : (
-                  filtered.map((r, index) => {
-                    const st = STATUS[r.status] || STATUS.PENDING;
+                  filtered.map((r) => {
+                    const st = STATUS[r.status] || { label: r.status, sub: "", cls: "rr-status-cancelled" };
                     const isOwner = String(r.requested_by || "").trim() === username;
-                    const isPending = r.status === "PENDING";
+                    const active = r.status === "OPEN" || r.status === "ON_PROGRESS";
+                    const canProgress = isAdmin && r.status === "OPEN";
+                    const canClose = isAdmin && active;
+                    const canCancel = (isAdmin && active) || (isOwner && r.status === "OPEN");
 
                     return (
                       <tr key={r.request_id}>
-                        <td><span className="rr-no">{index + 1}</span></td>
+                        <td><span className="rr-no">{reqCode(r.request_id)}</span></td>
                         <td>
-                          {r.request_date}
-                          <div className="rr-sub">#{r.request_id}</div>
-                        </td>
-                        <td>
-                          <span className="rr-name">{r.device_name}</span>
-                          {r.old_asset_info && <div className="rr-sub">Aset lama: {r.old_asset_info}</div>}
+                          <span className="rr-name">{r.asset_id || "-"}</span>
+                          <div className="rr-sub">
+                            {[r.device_name, specLabel(r)].filter(Boolean).join(" - ")}
+                          </div>
                         </td>
                         <td>{r.line_name || r.line_code || <span className="rr-muted">-</span>}</td>
-                        <td>{r.quantity}</td>
                         <td className="rr-reason">{r.reason}</td>
-                        {isAdmin && <td>{r.requested_by}</td>}
                         <td>
                           <span className={`rr-status ${st.cls}`}>{st.label}</span>
-                          {r.reviewed_by && !isPending && (
+                          {st.sub && <div className="rr-sub">{st.sub}</div>}
+                        </td>
+                        <td className="rr-reason">
+                          {r.pic_action || (r.pic_by ? "" : <span className="rr-muted">-</span>)}
+                          {r.pic_by && (
                             <div className="rr-sub">
-                              oleh {r.reviewed_by}, {r.review_date}
+                              PIC: {r.pic_by}
+                              {r.pic_date ? `, ${r.pic_date}` : ""}
                             </div>
                           )}
-                          {r.review_note && <div className="rr-sub">Catatan: {r.review_note}</div>}
                         </td>
+                        <td>{r.request_date}</td>
+                        {isAdmin && <td>{r.requested_by}</td>}
                         <td>
-                          {isPending && (isAdmin || isOwner) ? (
+                          {canProgress || canClose || canCancel ? (
                             <div className="table-actions">
-                              {isAdmin && (
-                                <>
-                                  <button
-                                    type="button"
-                                    className="btn-icon rr-action-approve"
-                                    onClick={() => openReview(r, "approve")}
-                                    title="Setujui"
-                                    aria-label="Setujui"
-                                  >
-                                    <Check size={16} />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="btn-icon rr-action-reject"
-                                    onClick={() => openReview(r, "reject")}
-                                    title="Tolak"
-                                    aria-label="Tolak"
-                                  >
-                                    <X size={16} />
-                                  </button>
-                                </>
-                              )}
-                              {isOwner && (
+                              {canProgress && (
                                 <button
                                   type="button"
-                                  className="btn-icon rr-action-cancel"
-                                  onClick={() => handleCancel(r)}
-                                  title="Batalkan pengajuan"
-                                  aria-label="Batalkan pengajuan"
-                                >
-                                  <Ban size={16} />
+                                  className="btn-icon rr-action-progress"
+                                  onClick={() => openAction(r, "progress")}
+                                  title="On Progress (Check)"
+                                  aria-label="On Progress">
+                                  <Info size={16} />
+                                </button>
+                              )}
+                              {canClose && (
+                                <button
+                                  type="button"
+                                  className="btn-icon rr-action-approve"
+                                  onClick={() => openAction(r, "close")}
+                                  title="Close (Solved)"
+                                  aria-label="Close">
+                                  <Check size={16} />
+                                </button>
+                              )}
+                              {canCancel && (
+                                <button
+                                  type="button"
+                                  className="btn-icon rr-action-reject"
+                                  onClick={() => openAction(r, "cancel")}
+                                  title="Cancel"
+                                  aria-label="Cancel">
+                                  <X size={16} />
                                 </button>
                               )}
                             </div>
@@ -381,19 +383,19 @@ export default function ReplacementRequestPage() {
           </div>
 
           <div className="rr-table-footer">
-            <span>Showing {filtered.length} of {rows.length} pengajuan</span>
+            <span>Showing {filtered.length} of {rows.length} submission</span>
           </div>
         </section>
       </div>
 
-      {/* MODAL: BUAT PENGAJUAN */}
+      {/* MODAL: BUAT REQUEST (OPEN) */}
       {showCreate && (
         <div className="modal-overlay" onClick={closeModals}>
           <div className="modal rr-modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div>
-                <h2 className="modal-title">Ajukan Penggantian Device</h2>
-                <p className="rr-modal-description">Pengajuan akan ditinjau oleh admin.</p>
+                <h2 className="modal-title">Create a Replacement Request</h2>
+                <p className="rr-modal-description">The submission will have an 'Open' status. (Request).</p>
               </div>
               <button type="button" className="btn-icon" onClick={closeModals} disabled={saving} aria-label="Close modal">
                 <X size={18} />
@@ -405,74 +407,70 @@ export default function ReplacementRequestPage() {
                 {modalError && <div className="alert alert-error">{modalError}</div>}
 
                 <div className="form-group">
-                  <label htmlFor="rr_device">Device yang diganti</label>
-                  <select
-                    id="rr_device"
+                  <label htmlFor="rr_asset">ID Asset</label>
+                  <input
+                    id="rr_asset"
+                    type="text"
                     className="form-control"
-                    value={form.device_id}
-                    onChange={(e) => setForm({ ...form, device_id: e.target.value })}
+                    list="rr-asset-options"
+                    placeholder="Type in or scan the asset QR code, example: DV0008-00001"
+                    value={form.asset_id}
+                    onChange={(e) => pickAsset(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        const m = e.currentTarget.value.match(/asset\s*id\s*[:=]\s*([^|\s]+)/i);
+                        if (m) pickAsset(m[1]);
+                      }
+                    }}
+                    autoFocus
                     required
-                  >
-                    <option value="">-- Pilih device --</option>
-                    {options.devices.map((d) => (
-                      <option key={d.device_id} value={d.device_id}>{d.device_name}</option>
+                  />
+                  <datalist id="rr-asset-options">
+                    {options.assets.map((a) => (
+                      <option key={a.asset_id} value={a.asset_id}>
+                        {[a.device_name, specLabel(a), a.line_name || (a.line_code ? a.line_code : "Warehouse")]
+                          .filter(Boolean)
+                          .join(" - ")}
+                      </option>
                     ))}
-                  </select>
+                  </datalist>
+                  {selectedAsset ? (
+                    <span className="form-hint">
+                      {[selectedAsset.device_name, specLabel(selectedAsset)].filter(Boolean).join(" - ")}
+                      {" | "}
+                      Lokasi: {selectedAsset.line_name || selectedAsset.line_code || "Warehouse"}
+                    </span>
+                  ) : (
+                    form.asset_id && <span className="form-hint">Asset not found; please select from the list.</span>
+                  )}
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="rr_line">Line / Lokasi (opsional)</label>
+                  <label htmlFor="rr_line">Line</label>
                   <select
                     id="rr_line"
                     className="form-control"
                     value={form.line_code}
-                    onChange={(e) => setForm({ ...form, line_code: e.target.value })}
-                  >
-                    <option value="">-- Pilih line --</option>
+                    onChange={(e) => setForm({ ...form, line_code: e.target.value })}>
+                    <option value="">-- Choose line --</option>
                     {options.lines.map((l) => (
                       <option key={l.line_code} value={l.line_code}>
                         {l.line_name} ({l.line_code})
                       </option>
                     ))}
                   </select>
+                  <span className="form-hint">Automatically populated if the asset is currently in use on the line.</span>
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="rr_old">Info aset lama (opsional)</label>
-                  <input
-                    id="rr_old"
-                    type="text"
-                    className="form-control"
-                    maxLength={100}
-                    placeholder="Contoh: kode aset / serial number"
-                    value={form.old_asset_info}
-                    onChange={(e) => setForm({ ...form, old_asset_info: e.target.value })}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="rr_qty">Jumlah</label>
-                  <input
-                    id="rr_qty"
-                    type="number"
-                    min={1}
-                    max={100}
-                    step={1}
-                    className="form-control"
-                    value={form.quantity}
-                    onChange={(e) => setForm({ ...form, quantity: e.target.value })}
-                    required
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="rr_reason">Alasan penggantian</label>
+                  <label htmlFor="rr_reason">Reason</label>
                   <textarea
                     id="rr_reason"
                     className="form-control"
                     rows={3}
                     maxLength={500}
-                    placeholder="Contoh: layar monitor bergaris dan tidak bisa dipakai"
+                    placeholder="Example: damaged, screen with lines"
                     value={form.reason}
                     onChange={(e) => setForm({ ...form, reason: e.target.value })}
                     required
@@ -485,7 +483,7 @@ export default function ReplacementRequestPage() {
                   Cancel
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={saving}>
-                  {saving ? "Mengirim..." : "Kirim Pengajuan"}
+                  {saving ? "Send..." : "Send Request"}
                 </button>
               </div>
             </form>
@@ -493,82 +491,65 @@ export default function ReplacementRequestPage() {
         </div>
       )}
 
-      {/* MODAL: SETUJUI / TOLAK (ADMIN) */}
-      {review && (
+      {/* MODAL: ON PROGRESS / CLOSE / CANCEL */}
+      {action && (
         <div className="modal-overlay" onClick={closeModals}>
           <div className="modal rr-modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div>
                 <h2 className="modal-title">
-                  {review.action === "approve" ? "Setujui Pengajuan" : "Tolak Pengajuan"} #{reviewRow.request_id}
+                  {ACTION_TEXT[action.type].title}: {reqCode(action.row.request_id)}
                 </h2>
-                <p className="rr-modal-description">
-                  {review.action === "approve"
-                    ? "Stok device di OPOQ akan dikurangi sesuai jumlah pengajuan."
-                    : "Pemohon akan melihat alasan penolakan ini."}
-                </p>
+                <p className="rr-modal-description">{ACTION_TEXT[action.type].desc}</p>
               </div>
               <button type="button" className="btn-icon" onClick={closeModals} disabled={saving} aria-label="Close modal">
                 <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleReview}>
+            <form onSubmit={handleAction}>
               <div className="modal-body">
                 {modalError && <div className="alert alert-error">{modalError}</div>}
 
                 <dl className="rr-detail">
-                  <dt>Pemohon</dt>
-                  <dd>{reviewRow.requested_by}</dd>
+                  <dt>ID Asset</dt>
+                  <dd>{action.row.asset_id || "-"}</dd>
                   <dt>Device</dt>
-                  <dd>{reviewRow.device_name}</dd>
+                  <dd>{[action.row.device_name, specLabel(action.row)].filter(Boolean).join(" - ") || "-"}</dd>
                   <dt>Line</dt>
-                  <dd>{reviewRow.line_name || reviewRow.line_code || "-"}</dd>
-                  <dt>Jumlah</dt>
-                  <dd>{reviewRow.quantity} unit</dd>
-                  <dt>Alasan</dt>
-                  <dd>{reviewRow.reason}</dd>
-                  {review.action === "approve" && (
-                    <>
-                      <dt>Stok OPOQ</dt>
-                      <dd>
-                        {Number(reviewRow.has_opoq) ? `${stockNow} → ${Math.max(stockAfter, 0)}` : "-"}
-                      </dd>
-                    </>
-                  )}
+                  <dd>{action.row.line_name || action.row.line_code || "-"}</dd>
+                  <dt>Reason</dt>
+                  <dd>{action.row.reason}</dd>
+                  <dt>Pemohon</dt>
+                  <dd>{action.row.requested_by}</dd>
                 </dl>
 
-                {stockProblem && <div className="alert alert-warning">{stockProblem}</div>}
-
                 <div className="form-group">
-                  <label htmlFor="rr_note">
-                    {review.action === "approve" ? "Catatan (opsional)" : "Alasan penolakan"}
-                  </label>
+                  <label htmlFor="rr_note">{ACTION_TEXT[action.type].noteLabel}</label>
                   <textarea
                     id="rr_note"
                     className="form-control"
                     rows={3}
                     maxLength={500}
-                    value={reviewNote}
-                    onChange={(e) => setReviewNote(e.target.value)}
-                    required={review.action === "reject"}
+                    placeholder={
+                      action.type === "close"
+                        ? "Example: replaced with DV0008-00010; the old unit is logged as 'IN' with an 'NG' (not good/defective) status."
+                        : ""
+                    }
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    required={action.type === "close"}
                   />
                 </div>
               </div>
 
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={closeModals} disabled={saving}>
-                  Cancel
+                  Back
                 </button>
-                {review.action === "approve" ? (
-                  <button type="submit" className="btn btn-success" disabled={saving || Boolean(stockProblem)}>
-                    {saving ? "Memproses..." : "Setujui"}
-                  </button>
-                ) : (
-                  <button type="submit" className="btn btn-danger" disabled={saving}>
-                    {saving ? "Memproses..." : "Tolak"}
-                  </button>
-                )}
+                <button type="submit" className={`btn ${ACTION_TEXT[action.type].btnCls}`} disabled={saving}>
+                  {saving ? "Processing..." : ACTION_TEXT[action.type].button}
+                </button>
               </div>
             </form>
           </div>

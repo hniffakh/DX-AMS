@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Database, Package, Settings, ChevronDown, PanelLeftClose, PanelLeftOpen, Tags, Monitor, FileText, Truck, MapPin, History, ArrowLeftRight, Layers, LogOut } from "lucide-react";
-export default function Sidebar() {
+import { LayoutDashboard, Database, Package, Settings, ChevronDown, PanelLeftClose, PanelLeftOpen, Tags, Monitor, FileText, Truck, MapPin, History, ArrowLeftRight, Layers, LogOut, Boxes } from "lucide-react";export default function Sidebar() {
   const navigate = useNavigate();
   const location = useLocation();
-    const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
 
   // Hanya admin yang boleh melihat menu Master Data
   const isAdmin =
@@ -16,7 +15,7 @@ export default function Sidebar() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const handleLogout = () => {
-    if (!window.confirm("Yakin ingin keluar dari aplikasi?")) return;
+    if (!window.confirm("Are you sure you want to exit the application??")) return;
 
     sessionStorage.removeItem("token");
     sessionStorage.removeItem("isLoggedIn");
@@ -27,7 +26,6 @@ export default function Sidebar() {
   };
 
   const masterPaths = [
-    "/category",
     "/device",
     "/spec",
     "/supplier",
@@ -127,7 +125,6 @@ export default function Sidebar() {
   const iconSize = 18;
 
   const masterMenus = [
-    { label: "Category", path: "/category", icon: Tags },
     { label: "Device", path: "/device", icon: Monitor },
     { label: "Spec", path: "/spec", icon: FileText },
     { label: "Supplier", path: "/supplier", icon: Truck },
@@ -145,6 +142,11 @@ export default function Sidebar() {
       label: "Asset History",
       path: "/asset-history",
       icon: History,
+    },
+        {
+      label: "Transaction Aset",
+      path: "/asset-transaction",
+      icon: Boxes,
     },
   ];
 
@@ -386,14 +388,14 @@ export default function Sidebar() {
         <div>
           <button
             onClick={() => toggleSubmenu("peminjaman")}
-            title="Peminjaman Aset"
+            title="Transaction Asset"
             style={menuButtonStyle(isPeminjamanPage)}
           >
             <Package size={iconSize} />
 
             {!isCollapsed && (
               <>
-                <span style={{ flex: 1 }}>Peminjaman Aset</span>
+                <span style={{ flex: 1 }}>Transaction Aset</span>
 
                 <ChevronDown
                   size={16}
@@ -410,7 +412,13 @@ export default function Sidebar() {
 
           {!isCollapsed &&
             isPeminjamanOpen &&
-            renderSubmenu(peminjamanMenus)}
+            renderSubmenu(
+              isAdmin
+                ? peminjamanMenus
+                : peminjamanMenus.filter(
+                    (m) => !["/asset-history", "/asset-transaction"].includes(m.path)
+                  )
+            )}
         </div>
       </nav>
 

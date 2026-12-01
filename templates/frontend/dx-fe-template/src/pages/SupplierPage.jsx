@@ -1,25 +1,9 @@
 
 import { useEffect, useMemo, useState } from "react";
-import {
-  Pencil,
-  Trash2,
-  Plus,
-  Search,
-  X,
-  Truck,
-} from "lucide-react";
+import { Pencil, Trash2, Plus, Search, X, Truck} from "lucide-react";
+import { getSuppliers, createSupplier, updateSupplier, deleteSupplier} from "../api/supplierApi.js";
 
-import {
-  getSuppliers,
-  createSupplier,
-  updateSupplier,
-  deleteSupplier,
-} from "../api/supplierApi.js";
-
-// ============================================
 // HELPER: FORMAT RUPIAH
-// ============================================
-
 const formatRupiah = (value) => {
   if (value === "" || value === null || value === undefined) {
     return "";
@@ -28,18 +12,12 @@ const formatRupiah = (value) => {
   return new Intl.NumberFormat("id-ID").format(Number(value));
 };
 
-// ============================================
 // HELPER: PARSE NUMERIC VALUE
-// ============================================
-
 const parsePrice = (value) => {
   return String(value).replace(/\D/g, "");
 };
 
-// ============================================
 // FORMAT DATE
-// ============================================
-
 const formatDate = (date) => {
   if (!date) return "-";
 
@@ -51,21 +29,14 @@ const formatDate = (date) => {
   return `${day}/${month}/${year}`;
 };
 
-// ============================================
 // SUPPLIER PAGE
-// ============================================
-
 export default function SupplierPage() {
-  // STATE
   const [suppliers, setSuppliers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
   const [search, setSearch] = useState("");
-
   const [showModal, setShowModal] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState(null);
-
   const [form, setForm] = useState({
     supplier_by: "",
     supplier_date: "",
@@ -74,10 +45,7 @@ export default function SupplierPage() {
 
   const [saving, setSaving] = useState(false);
 
-  // ============================================
   // FETCH SUPPLIERS
-  // ============================================
-
   const fetchSuppliers = async () => {
     setLoading(true);
     setError("");
@@ -90,14 +58,14 @@ export default function SupplierPage() {
       } else {
         setError(
           response.message ||
-          "Gagal mengambil data supplier"
+          "Failed to retrieve supplier data"
         );
       }
     } catch (err) {
       setError(
         err.response?.data?.message ||
         err.message ||
-        "Gagal mengambil data supplier"
+        "Failed to retrieve supplier data"
       );
     } finally {
       setLoading(false);
@@ -108,10 +76,7 @@ export default function SupplierPage() {
     fetchSuppliers();
   }, []);
 
-  // ============================================
   // SEARCH SUPPLIERS
-  // ============================================
-
   const filteredSuppliers = useMemo(() => {
     const keyword = search.toLowerCase();
 
@@ -136,10 +101,7 @@ export default function SupplierPage() {
     });
   }, [suppliers, search]);
 
-  // ============================================
   // OPEN ADD MODAL
-  // ============================================
-
   const handleAdd = () => {
     setError("");
     setEditingSupplier(null);
@@ -153,10 +115,7 @@ export default function SupplierPage() {
     setShowModal(true);
   };
 
-  // ============================================
   // OPEN EDIT MODAL
-  // ============================================
-
   const handleEdit = (supplier) => {
     setError("");
     setEditingSupplier(supplier);
@@ -176,10 +135,7 @@ export default function SupplierPage() {
     setShowModal(true);
   };
 
-  // ============================================
   // HANDLE FORM INPUT
-  // ============================================
-
   const handleChange = (e) => {
     const { name, value } = e.target;
 
@@ -198,10 +154,7 @@ export default function SupplierPage() {
     }));
   };
 
-  // ============================================
   // SAVE SUPPLIER
-  // ============================================
-
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -218,12 +171,12 @@ export default function SupplierPage() {
       !payload.supplier_date ||
       !form.price_supplier
     ) {
-      setError("Semua field wajib diisi");
+      setError("All fields must be filled in");
       return;
     }
 
     if (!Number.isSafeInteger(price) || price < 0) {
-      setError("Harga supplier harus berupa angka yang valid");
+      setError("The supplier price must be a valid number");
       return;
     }
 
@@ -248,20 +201,17 @@ export default function SupplierPage() {
       setError(
         err.response?.data?.message ||
         err.message ||
-        "Gagal menyimpan supplier"
+        "Failed to save supplier"
       );
     } finally {
       setSaving(false);
     }
   };
 
-  // ============================================
   // DELETE SUPPLIER
-  // ============================================
-
   const handleDelete = async (supplier) => {
     const confirmed = window.confirm(
-      `Apakah kamu yakin ingin menghapus supplier "${supplier.supplier_by}" secara permanen?`
+      `Are you sure you want to delete the supplier "${supplier.supplier_by}" permanently?`
     );
 
     if (!confirmed) return;
@@ -276,15 +226,12 @@ export default function SupplierPage() {
       setError(
         err.response?.data?.message ||
         err.message ||
-        "Gagal menghapus supplier"
+        "Failed to delete supplier"
       );
     }
   };
 
-  // ============================================
   // CLOSE MODAL
-  // ============================================
-
   const handleCloseModal = () => {
     if (saving) return;
 
@@ -293,10 +240,7 @@ export default function SupplierPage() {
     setError("");
   };
 
-  // ============================================
   // RENDER
-  // ============================================
-
   return (
     <div className="page-wrapper supplier-page">
       <div className="page-container">
@@ -336,8 +280,7 @@ export default function SupplierPage() {
             <div className="supplier-search">
               <Search
                 size={18}
-                className="supplier-search-icon"
-              />
+                className="supplier-search-icon"/>
 
               <input
                 type="text"
@@ -352,8 +295,7 @@ export default function SupplierPage() {
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={handleAdd}
-              >
+                onClick={handleAdd}>
                 <Plus size={18} />
                 Add Supplier
               </button>
@@ -368,11 +310,9 @@ export default function SupplierPage() {
                   <th className="supplier-id-column">
                     ID
                   </th>
-
                   <th>Supplier By</th>
                   <th>Supplier Date</th>
                   <th>Price Supplier</th>
-
                   <th className="supplier-action-column">
                     Action
                   </th>
@@ -384,8 +324,7 @@ export default function SupplierPage() {
                   <tr>
                     <td
                       colSpan={5}
-                      className="supplier-table-message"
-                    >
+                      className="supplier-table-message">
                       Loading suppliers...
                     </td>
                   </tr>
@@ -393,8 +332,7 @@ export default function SupplierPage() {
                   <tr>
                     <td
                       colSpan={5}
-                      className="supplier-table-message"
-                    >
+                      className="supplier-table-message">
                       <div className="empty-state">
                         <Truck size={32} />
 
@@ -449,8 +387,7 @@ export default function SupplierPage() {
                               handleEdit(supplier)
                             }
                             title="Edit supplier"
-                            aria-label="Edit supplier"
-                          >
+                            aria-label="Edit supplier">
                             <Pencil size={16} />
                           </button>
 
@@ -461,8 +398,7 @@ export default function SupplierPage() {
                               handleDelete(supplier)
                             }
                             title="Delete supplier"
-                            aria-label="Delete supplier"
-                          >
+                            aria-label="Delete supplier">
                             <Trash2 size={16} />
                           </button>
                         </div>
@@ -488,12 +424,10 @@ export default function SupplierPage() {
       {showModal && (
         <div
           className="modal-overlay"
-          onClick={handleCloseModal}
-        >
+          onClick={handleCloseModal}>
           <div
             className="modal supplier-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
+            onClick={(e) => e.stopPropagation()}>
 
             {/* MODAL HEADER */}
             <div className="modal-header">
@@ -516,8 +450,7 @@ export default function SupplierPage() {
                 className="btn-icon"
                 onClick={handleCloseModal}
                 disabled={saving}
-                aria-label="Close modal"
-              >
+                aria-label="Close modal">
                 <X size={18} />
               </button>
             </div>
@@ -599,16 +532,14 @@ export default function SupplierPage() {
                   type="button"
                   className="btn btn-secondary"
                   onClick={handleCloseModal}
-                  disabled={saving}
-                >
+                  disabled={saving}>
                   Cancel
                 </button>
 
                 <button
                   type="submit"
                   className="btn btn-primary"
-                  disabled={saving}
-                >
+                  disabled={saving}>
                   {saving
                     ? "Saving..."
                     : editingSupplier

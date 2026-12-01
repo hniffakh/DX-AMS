@@ -1,11 +1,7 @@
-import {BrowserRouter as Router,
-  Routes,
-  Route,
-  Navigate,
-} from "react-router-dom";
+import {BrowserRouter as Router, Routes, Route, Navigate} from "react-router-dom";
 import LoginPage from "./pages/LoginPage";
+import RegisterPage from "./pages/RegisterPage.jsx";
 import DashboardPage from "./pages/DashboardPage";
-import CategoryPage from "./pages/CategoryPage.jsx";
 import DevicePage from "./pages/DevicePage.jsx";
 import LinePage from "./pages/LinePage.jsx";
 import SupplierPage from "./pages/SupplierPage.jsx";
@@ -13,6 +9,7 @@ import SpecPage from "./pages/SpecPage.jsx";
 import OpoqPage from "./pages/OpoqPage";
 import ReplacementRequestPage from "./pages/ReplacementRequestPage.jsx";
 import AssetHistoryPage from "./pages/AssetHistoryPage.jsx";
+import AssetTransactionPage from "./pages/AssetTransactionPage.jsx";
 import MainLayout from "./components/layout/MainLayout";
 
 // Proteksi halaman yang membutuhkan login
@@ -55,6 +52,9 @@ function App() {
         {/* Halaman Login */}
         <Route path="/login" element={<LoginPage />} />
 
+         {/* Halaman Register */}
+        <Route path="/Register" element={<RegisterPage />} />
+
         {/* Halaman Dashboard (admin & user) */}
         <Route path="/dashboard" element={
             <ProtectedRoute>
@@ -66,16 +66,6 @@ function App() {
         />
 
         {/* ===== MASTER DATA (khusus admin) ===== */}
-
-        {/* Halaman Category */}
-        <Route path="/category" element={
-            <AdminRoute>
-              <MainLayout>
-                <CategoryPage />
-              </MainLayout>
-            </AdminRoute>
-          }
-        />
 
         {/* Halaman Device */}
         <Route path="/device" element={
@@ -141,11 +131,19 @@ function App() {
 
         {/* Halaman Asset History */}
         <Route path="/asset-history" element={
-            <ProtectedRoute>
+            <AdminRoute>
               <MainLayout>
                 <AssetHistoryPage />
               </MainLayout>
-            </ProtectedRoute>
+            </AdminRoute>
+          }
+        />
+        <Route path="/asset-transaction" element={
+            <AdminRoute>
+              <MainLayout>
+                <AssetTransactionPage />
+              </MainLayout>
+            </AdminRoute>
           }
         />
 

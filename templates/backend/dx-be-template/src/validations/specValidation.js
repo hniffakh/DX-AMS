@@ -1,5 +1,24 @@
 import { z } from "zod";
 
+// DEVICE VALIDATION
+const deviceIdSchema = z
+  .number({
+    required_error: "Device wajib dipilih",
+    invalid_type_error: "Device wajib dipilih",
+  })
+  .int("Device tidak valid")
+  .positive("Device wajib dipilih");
+
+// BRAND (MERK) VALIDATION
+const brandSchema = z
+  .string({
+    required_error: "Merk wajib diisi",
+    invalid_type_error: "Merk harus berupa teks",
+  })
+  .trim()
+  .min(1, "Merk wajib diisi")
+  .max(50, "Merk maksimal 50 karakter");
+
 // SPEC NAME VALIDATION
 const specNameSchema = z
   .string({
@@ -9,23 +28,25 @@ const specNameSchema = z
   .trim()
   .min(1, "Nama spesifikasi wajib diisi");
 
-// LIFETIME START VALIDATION
-const lifetimeStartSchema = z
-  .string({
-    required_error: "Lifetime start wajib diisi",
-    invalid_type_error: "Lifetime start harus berupa tanggal",
+// LIFETIME (TAHUN) VALIDATION
+const lifetimeYearSchema = z
+  .number({
+    required_error: "Lifetime wajib diisi",
+    invalid_type_error: "Lifetime harus berupa angka (tahun)",
   })
-  .min(1, "Lifetime start wajib diisi")
-  .date("Format lifetime start tidak valid");
+  .int("Lifetime harus angka bulat (tahun)")
+  .min(1, "Lifetime minimal 1 tahun")
+  .max(50, "Lifetime maksimal 50 tahun");
 
-// LIFETIME END VALIDATION
-const lifetimeEndSchema = z
-  .string({
-    required_error: "Lifetime end wajib diisi",
-    invalid_type_error: "Lifetime end harus berupa tanggal",
-  })
-  .min(1, "Lifetime end wajib diisi")
-  .date("Format lifetime end tidak valid");
+// OP (ORDER POINT) & OQ (ORDER QTY) VALIDATION
+const qtySchema = (label) =>
+  z
+    .number({
+      required_error: `${label} wajib diisi`,
+      invalid_type_error: `${label} harus berupa angka`,
+    })
+    .int(`${label} harus angka bulat`)
+    .min(0, `${label} tidak boleh minus`);
 
 // ACTIVE FLAG VALIDATION
 const activeFlagSchema = z.union([
@@ -37,39 +58,28 @@ const activeFlagSchema = z.union([
   }),
 });
 
-// LIFETIME RANGE VALIDATION
-const validateLifetimeRange = (data, ctx) => {
-  if (
-    data.lifetime_start &&
-    data.lifetime_end &&
-    data.lifetime_end < data.lifetime_start
-  ) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: "Lifetime end tidak boleh lebih awal dari lifetime start",
-      path: ["lifetime_end"],
-    });
-  }
-};
-
 // CREATE SPEC
 export const createSpecSchema = z
   .object({
+    device_id: deviceIdSchema,
+    brand: brandSchema,
     spec_name: specNameSchema,
-    lifetime_start: lifetimeStartSchema,
-    lifetime_end: lifetimeEndSchema,
+    lifetime_year: lifetimeYearSchema,
+    order_point: qtySchema("OP (Order Point)"),
+    order_qty: qtySchema("OQ (Order Qty)"),
     active_flag: activeFlagSchema.optional().default(1),
   })
-  .strict()
-  .superRefine(validateLifetimeRange);
+  .strict();
 
 // UPDATE SPEC
 export const updateSpecSchema = z
   .object({
+    device_id: deviceIdSchema,
+    brand: brandSchema,
     spec_name: specNameSchema,
-    lifetime_start: lifetimeStartSchema,
-    lifetime_end: lifetimeEndSchema,
+    lifetime_year: lifetimeYearSchema,
+    order_point: qtySchema("OP (Order Point)"),
+    order_qty: qtySchema("OQ (Order Qty)"),
     active_flag: activeFlagSchema,
   })
-  .strict()
-  .superRefine(validateLifetimeRange);
+  .strict();

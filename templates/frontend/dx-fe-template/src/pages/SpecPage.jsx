@@ -1,50 +1,35 @@
-
 import { useEffect, useMemo, useState } from "react";
-import {
-  Pencil,
-  Trash2,
-  Plus,
-  Search,
-  X,
-  SlidersHorizontal,
-} from "lucide-react";
+import { Pencil, Trash2, Plus, Search, X, SlidersHorizontal} from "lucide-react";
+import { getSpecs, createSpec, updateSpec, deleteSpec} from "../api/specApi.js";
+import { getDevicesApi } from "../api/deviceApi";
 
-import {
-  getSpecs,
-  createSpec,
-  updateSpec,
-  deleteSpec,
-} from "../api/specApi.js";
+// DX-SPEC-001, DX-DEV-001
+const formatCode = (prefix, id) =>
+  id ? `${prefix}-${String(id).padStart(3, "0")}` : "-";
 
-// ============================================
-// SPEC PAGE
-// ============================================
+const EMPTY_FORM = {
+  device_id: "",
+  brand: "",
+  spec_name: "",
+  lifetime_year: "",
+  order_point: 0,
+  order_qty: 0,
+  active_flag: 1,
+};
 
 export default function SpecPage() {
-  // STATE
   const [specs, setSpecs] = useState([]);
+  const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-
   const [showModal, setShowModal] = useState(false);
   const [editingSpec, setEditingSpec] = useState(null);
-
-  const [form, setForm] = useState({
-    spec_name: "",
-    lifetime_start: "",
-    lifetime_end: "",
-    active_flag: 1,
-  });
-
+  const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
 
-  // ============================================
   // FETCH SPECS
-  // ============================================
-
   const fetchSpecs = async () => {
     setLoading(true);
     setError("");
@@ -57,105 +42,117 @@ export default function SpecPage() {
       } else {
         setError(
           response.message ||
-          "Gagal mengambil data spesifikasi"
+          "Failed to retrieve specification data"
         );
       }
     } catch (err) {
       setError(
         err.response?.data?.message ||
         err.message ||
-        "Gagal mengambil data spesifikasi"
+        "Failed to retrieve specification data"
       );
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    fetchSpecs();
-  }, []);
-
-  // ============================================
-  // FORMAT DATE
-  // ============================================
-
-  const formatDate = (date) => {
-    if (!date) return "-";
-
-    const dateValue = String(date).slice(0, 10);
-    const [year, month, day] = dateValue.split("-");
-
-    if (!year || !month || !day) return "-";
-
-    return `${day}/${month}/${year}`;
+  // FETCH DEVICES (untuk pilihan Device di form)
+  const fetchDevices = async () => {
+    try {
+      const res = await getDevicesApi();
+      const body = res && res.success !== undefined ? res : res?.data;
+      if (body?.success) {
+        setDevices(Array.isArray(body.data) ? body.data : []);
+      }
+    } catch {
+      /* daftar device gagal diambil, form tetap bisa dibuka */
+    }
   };
 
-  // ============================================
+  useEffect(() => {
+    fetchSpecs();
+    fetchDevices();
+  }, []);
+
   // SEARCH & FILTER
-  // ============================================
-
   const filteredSpecs = useMemo(() => {
-    return specs.filter((spec) => {
-      const keyword = search.toLowerCase();
+    return specs
+      .filter((spec) => {
+        const keyword = search.toLowerCase().trim();
 
-      const matchesSearch =
-        String(spec.spec_id || "")
-          .toLowerCase()
-          .includes(keyword) ||
+        const matchesSearch =
+          String(spec.spec_id || "")
+            .toLowerCase()
+            .includes(keyword) ||
 
-        String(spec.spec_name || "")
-          .toLowerCase()
-          .includes(keyword) ||
+          String(spec.spec_name || "")
+            .toLowerCase()
+            .includes(keyword) ||
 
-        String(spec.lifetime_start || "")
-          .toLowerCase()
-          .includes(keyword) ||
+          String(spec.brand || "")
+            .toLowerCase()
+            .includes(keyword) ||
 
-        String(spec.lifetime_end || "")
-          .toLowerCase()
-          .includes(keyword);
+          String(spec.device_name || "")
+            .toLowerCase()
+            .includes(keyword) ||
 
-      const matchesStatus =
-        statusFilter === "all" ||
-        String(spec.active_flag) === statusFilter;
+          formatCode("DX-SPEC", spec.spec_id)
+            .toLowerCase()
+            .includes(keyword) ||
 
-      return matchesSearch && matchesStatus;
-    });
+          formatCode("DX-DEV", spec.device_id)
+            .toLowerCase()
+            .includes(keyword);
+
+        const matchesStatus =
+          statusFilter === "all" ||
+          String(spec.active_flag) === statusFilter;
+
+        return matchesSearch && matchesStatus;
+      })
+      .sort((a, b) => {
+        // Active ditampilkan terlebih dahulu
+        const statusA = Number(a.active_flag) === 1 ? 0 : 1;
+        const statusB = Number(b.active_flag) === 1 ? 0 : 1;
+
+        if (statusA !== statusB) {
+          return statusA - statusB;
+        }
+
+        // Urutkan berdasarkan Spec ID
+        return String(a.spec_id || "").localeCompare(
+          String(b.spec_id || ""),
+          undefined,
+          { numeric: true, sensitivity: "base" }
+        );
+      });
   }, [specs, search, statusFilter]);
 
-  // ============================================
   // OPEN ADD MODAL
-  // ============================================
-
   const handleAdd = () => {
     setEditingSpec(null);
 
-    setForm({
-      spec_name: "",
-      lifetime_start: "",
-      lifetime_end: "",
-      active_flag: 1,
-    });
+    setForm(EMPTY_FORM);
 
     setError("");
     setShowModal(true);
   };
 
-  // ============================================
   // OPEN EDIT MODAL
-  // ============================================
-
   const handleEdit = (spec) => {
     setEditingSpec(spec);
 
     setForm({
+      device_id: spec.device_id ? String(spec.device_id) : "",
+      brand: spec.brand || "",
       spec_name: spec.spec_name || "",
-      lifetime_start: String(
-        spec.lifetime_start || ""
-      ).slice(0, 10),
-      lifetime_end: String(
-        spec.lifetime_end || ""
-      ).slice(0, 10),
+      lifetime_year:
+        spec.lifetime_year === null || spec.lifetime_year === undefined
+          ? ""
+          : String(spec.lifetime_year),
+      order_point: Number(spec.order_point) || 0,
+      order_qty: Number(spec.order_qty) || 0,
       active_flag: Number(spec.active_flag),
     });
 
@@ -163,10 +160,7 @@ export default function SpecPage() {
     setShowModal(true);
   };
 
-  // ============================================
   // HANDLE FORM INPUT
-  // ============================================
-
   const handleChange = (e) => {
     const { name, value } = e.target;
 
@@ -179,31 +173,41 @@ export default function SpecPage() {
     }));
   };
 
-  // ============================================
   // SAVE SPEC
-  // ============================================
-
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     const specName = form.spec_name.trim();
-    const lifetimeStart = form.lifetime_start;
-    const lifetimeEnd = form.lifetime_end;
+    const brand = form.brand.trim();
+    const lifetimeYear = Number(form.lifetime_year);
+    const orderPoint = Number(form.order_point);
+    const orderQty = Number(form.order_qty);
+
+    if (!form.device_id) {
+      setError("A device must be selected");
+      return;
+    }
+
+    if (!brand) {
+      setError("Brand must be filled in");
+      return;
+    }
 
     if (!specName) {
-      setError("Nama spesifikasi wajib diisi");
+      setError("The specification type/name must be filled in.");
       return;
     }
 
-    if (!lifetimeStart || !lifetimeEnd) {
-      setError("Lifetime start dan end wajib diisi");
+    if (!Number.isInteger(lifetimeYear) || lifetimeYear < 1 || lifetimeYear > 50) {
+      setError("Lifetime must be entered as a value between 1 and 50 years.");
       return;
     }
 
-    if (lifetimeEnd < lifetimeStart) {
-      setError(
-        "Lifetime end tidak boleh lebih awal dari lifetime start"
-      );
+    if (
+      !Number.isInteger(orderPoint) || orderPoint < 0 ||
+      !Number.isInteger(orderQty) || orderQty < 0
+    ) {
+      setError("OP and OQ must be whole numbers greater than or equal to 0.");
       return;
     }
 
@@ -212,9 +216,12 @@ export default function SpecPage() {
 
     try {
       const payload = {
+        device_id: Number(form.device_id),
+        brand,
         spec_name: specName,
-        lifetime_start: lifetimeStart,
-        lifetime_end: lifetimeEnd,
+        lifetime_year: lifetimeYear,
+        order_point: orderPoint,
+        order_qty: orderQty,
         active_flag: Number(form.active_flag),
       };
 
@@ -235,17 +242,14 @@ export default function SpecPage() {
       setError(
         err.response?.data?.message ||
         err.message ||
-        "Gagal menyimpan spesifikasi"
+        "Failed to save specifications"
       );
     } finally {
       setSaving(false);
     }
   };
 
-  // ============================================
   // DELETE / DEACTIVATE SPEC
-  // ============================================
-
   const handleDelete = async (spec) => {
     const confirmed = window.confirm(
       `Nonaktifkan spesifikasi "${spec.spec_name}"?`
@@ -268,10 +272,7 @@ export default function SpecPage() {
     }
   };
 
-  // ============================================
   // CLOSE MODAL
-  // ============================================
-
   const handleCloseModal = () => {
     if (saving) return;
 
@@ -280,10 +281,7 @@ export default function SpecPage() {
     setError("");
   };
 
-  // ============================================
   // RENDER
-  // ============================================
-
   return (
     <div className="page-wrapper spec-page">
       <div className="page-container">
@@ -306,7 +304,7 @@ export default function SpecPage() {
               </h3>
 
               <p className="card-description">
-                Manage device specifications and lifetime settings.
+                Device specifications, lifetime, OP/OQ, and actual stock from Asset Transactions.
               </p>
             </div>
 
@@ -325,8 +323,7 @@ export default function SpecPage() {
             <div className="spec-search">
               <Search
                 size={18}
-                className="spec-search-icon"
-              />
+                className="spec-search-icon"/>
 
               <input
                 type="text"
@@ -342,8 +339,7 @@ export default function SpecPage() {
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={handleAdd}
-              >
+                onClick={handleAdd}>
                 <Plus size={18} />
                 Add Spec
               </button>
@@ -351,8 +347,7 @@ export default function SpecPage() {
               <select
                 className="form-control spec-status-filter"
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-              >
+                onChange={(e) => setStatusFilter(e.target.value)}>
                 <option value="all">All Status</option>
                 <option value="1">Active</option>
                 <option value="0">Inactive</option>
@@ -366,12 +361,15 @@ export default function SpecPage() {
               <thead>
                 <tr>
                   <th className="spec-id-column">
-                    ID
+                    ID Spec
                   </th>
 
-                  <th>Spec Name</th>
-                  <th>Lifetime Start</th>
-                  <th>Lifetime End</th>
+                  <th>ID Dev</th>
+                  <th>Spec</th>
+                  <th>Lifetime</th>
+                  <th title="Order Point">OP</th>
+                  <th title="Order Quantity">OQ</th>
+                  <th>Stock</th>
                   <th>Status</th>
 
                   <th className="spec-action-column">
@@ -384,9 +382,8 @@ export default function SpecPage() {
                 {loading ? (
                   <tr>
                     <td
-                      colSpan={6}
-                      className="spec-table-message"
-                    >
+                      colSpan={9}
+                      className="spec-table-message">
                       <div className="empty-state">
                         <p>Loading specifications...</p>
                       </div>
@@ -395,9 +392,8 @@ export default function SpecPage() {
                 ) : filteredSpecs.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={6}
-                      className="spec-table-message"
-                    >
+                      colSpan={9}
+                      className="spec-table-message">
                       <div className="empty-state">
                         <SlidersHorizontal size={32} />
 
@@ -415,43 +411,69 @@ export default function SpecPage() {
                     return (
                       <tr key={spec.spec_id}>
 
-                        {/* ID */}
+                        {/* ID SPEC */}
                         <td>
                           <span className="spec-id">
-                            {spec.spec_id}
+                            {formatCode("DX-SPEC", spec.spec_id)}
                           </span>
                         </td>
 
-                        {/* SPEC NAME */}
+                        {/* ID DEV */}
+                        <td>
+                          {spec.device_id ? (
+                            <>
+                              <span className="spec-code">{formatCode("DX-DEV", spec.device_id)}</span>
+                              <span className="spec-sub">{spec.device_name}</span>
+                            </>
+                          ) : (
+                            <span style={{ color: "var(--text-muted)" }}>Not yet regulated</span>
+                          )}
+                        </td>
+
+                        {/* SPEC (merk + tipe) */}
                         <td>
                           <span className="spec-name">
                             {spec.spec_name}
                           </span>
+                          {spec.brand && <span className="spec-sub">{spec.brand}</span>}
                         </td>
 
-                        {/* LIFETIME START */}
+                        {/* LIFETIME */}
                         <td>
                           <span className="spec-lifetime">
-                            {formatDate(spec.lifetime_start)}
+                            {spec.lifetime_year ? `${spec.lifetime_year} tahun` : "-"}
                           </span>
                         </td>
 
-                        {/* LIFETIME END */}
+                        {/* OP */}
+                        <td>{Number(spec.order_point) || 0}</td>
+
+                        {/* OQ */}
+                        <td>{Number(spec.order_qty) || 0}</td>
+
+                        {/* STOCK (otomatis) */}
                         <td>
-                          <span className="spec-lifetime">
-                            {formatDate(spec.lifetime_end)}
+                          <span
+                            className={`spec-stock ${Number(spec.stock) <= Number(spec.order_point)
+                                ? "spec-stock-low"
+                                : "spec-stock-ok"
+                              }`}
+                            title={
+                              Number(spec.stock) <= Number(spec.order_point)
+                                ? `Stock below/same as OP, buy ${Number(spec.order_qty) || 0} unit`
+                                : "Stock is secure"
+                            }>
+                            {Number(spec.stock) || 0}
                           </span>
                         </td>
 
                         {/* STATUS */}
                         <td>
                           <span
-                            className={`spec-status-badge ${
-                              isActive
+                            className={`spec-status-badge ${isActive
                                 ? "spec-status-active"
                                 : "spec-status-inactive"
-                            }`}
-                          >
+                              }`}>
                             {isActive ? "Active" : "Inactive"}
                           </span>
                         </td>
@@ -463,8 +485,7 @@ export default function SpecPage() {
                               type="button"
                               className="btn-icon spec-action-edit"
                               onClick={() => handleEdit(spec)}
-                              title="Edit"
-                            >
+                              title="Edit">
                               <Pencil size={16} />
                             </button>
 
@@ -472,8 +493,7 @@ export default function SpecPage() {
                               type="button"
                               className="btn-icon spec-action-delete"
                               onClick={() => handleDelete(spec)}
-                              title="Deactivate"
-                            >
+                              title="Deactivate">
                               <Trash2 size={16} />
                             </button>
                           </div>
@@ -498,12 +518,10 @@ export default function SpecPage() {
         {showModal && (
           <div
             className="modal-overlay"
-            onClick={handleCloseModal}
-          >
+            onClick={handleCloseModal}>
             <div
               className="modal spec-modal"
-              onClick={(e) => e.stopPropagation()}
-            >
+              onClick={(e) => e.stopPropagation()}>
 
               {/* MODAL HEADER */}
               <div className="modal-header">
@@ -526,8 +544,7 @@ export default function SpecPage() {
                   className="btn-icon"
                   onClick={handleCloseModal}
                   disabled={saving}
-                  title="Close"
-                >
+                  title="Close">
                   <X size={20} />
                 </button>
               </div>
@@ -543,10 +560,59 @@ export default function SpecPage() {
                     </div>
                   )}
 
+                  {/* DEVICE */}
+                  <div className="form-group">
+                    <label htmlFor="device_id">
+                      Device
+                    </label>
+
+                    <select
+                      id="device_id"
+                      name="device_id"
+                      className="form-control"
+                      value={form.device_id}
+                      onChange={handleChange}
+                      required>
+                      <option value="">-- Select device --</option>
+                      {devices.map((d) => (
+                        <option key={d.device_id} value={String(d.device_id)}>
+                          {d.device_name}
+                          {Number(d.active_flag) === 1 ? "" : " (Inactive)"}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* BRAND */}
+                  <div className="form-group">
+                    <label htmlFor="brand">
+                      Brand
+                    </label>
+
+                    <input
+                      id="brand"
+                      name="brand"
+                      type="text"
+                      className="form-control"
+                      value={form.brand}
+                      onChange={handleChange}
+                      placeholder="Example: Beelink, Oumax, Lenovo, LG, Dahua, Hikvision"
+                      maxLength={50}
+                      list="brand-options"
+                      required
+                    />
+
+                    <datalist id="brand-options">
+                      {[...new Set(specs.map((sp) => sp.brand).filter(Boolean))].map((b) => (
+                        <option key={b} value={b} />
+                      ))}
+                    </datalist>
+                  </div>
+
                   {/* SPEC NAME */}
                   <div className="form-group">
                     <label htmlFor="spec_name">
-                      Spec Name
+                      Type / Spec
                     </label>
 
                     <input
@@ -556,46 +622,86 @@ export default function SpecPage() {
                       className="form-control"
                       value={form.spec_name}
                       onChange={handleChange}
-                      placeholder="Enter spec name"
+                      placeholder="Example: T4 PRO 256GB, S12"
                       maxLength={100}
                       required
                     />
                   </div>
 
-                  {/* LIFETIME START */}
+                  {/* LIFETIME (TAHUN) */}
                   <div className="form-group">
-                    <label htmlFor="lifetime_start">
-                      Lifetime Start
+                    <label htmlFor="lifetime_year">
+                      Lifetime (year)
                     </label>
 
                     <input
-                      id="lifetime_start"
-                      name="lifetime_start"
-                      type="date"
+                      id="lifetime_year"
+                      name="lifetime_year"
+                      type="number"
+                      min={1}
+                      max={50}
                       className="form-control"
-                      value={form.lifetime_start}
+                      value={form.lifetime_year}
                       onChange={handleChange}
-                      max={form.lifetime_end || undefined}
+                      placeholder="Example: 6"
                       required
                     />
                   </div>
 
-                  {/* LIFETIME END */}
-                  <div className="form-group">
-                    <label htmlFor="lifetime_end">
-                      Lifetime End
-                    </label>
+                  {/* OP & OQ */}
+                  <div className="spec-form-row">
+                    <div className="form-group">
+                      <label htmlFor="order_point">
+                        OP (Order Point)
+                      </label>
 
+                      <input
+                        id="order_point"
+                        name="order_point"
+                        type="number"
+                        min={0}
+                        className="form-control"
+                        value={form.order_point}
+                        onChange={handleChange}
+                        required
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label htmlFor="order_qty">
+                        OQ (Order Quantity)
+                      </label>
+
+                      <input
+                        id="order_qty"
+                        name="order_qty"
+                        type="number"
+                        min={0}
+                        className="form-control"
+                        value={form.order_qty}
+                        onChange={handleChange}
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  {/* STOCK (hanya info) */}
+                  <div className="form-group">
+                    <label>Stock</label>
                     <input
-                      id="lifetime_end"
-                      name="lifetime_end"
-                      type="date"
-                      className="form-control"
-                      value={form.lifetime_end}
-                      onChange={handleChange}
-                      min={form.lifetime_start || undefined}
-                      required
+                      type="text"
+                      className="form-control spec-readonly"
+                      value={
+                        editingSpec
+                          ? `${Number(editingSpec.stock) || 0} unit`
+                          : "Automatically calculated from Asset Transactions"
+                      }
+                      readOnly
+                      tabIndex={-1}
                     />
+                    <span className="form-hint">
+                      Cannot be edited: the quantity of assets with this spec that are available in the warehouse.
+                    </span>
                   </div>
 
                   {/* STATUS */}
@@ -609,8 +715,7 @@ export default function SpecPage() {
                       name="active_flag"
                       className="form-control"
                       value={form.active_flag}
-                      onChange={handleChange}
-                    >
+                      onChange={handleChange}>
                       <option value={1}>Active</option>
                       <option value={0}>Inactive</option>
                     </select>
@@ -623,16 +728,14 @@ export default function SpecPage() {
                     type="button"
                     className="btn btn-secondary"
                     onClick={handleCloseModal}
-                    disabled={saving}
-                  >
+                    disabled={saving}>
                     Cancel
                   </button>
 
                   <button
                     type="submit"
                     className="btn btn-primary"
-                    disabled={saving}
-                  >
+                    disabled={saving}>
                     {saving
                       ? "Saving..."
                       : editingSpec

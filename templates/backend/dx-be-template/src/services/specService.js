@@ -1,5 +1,4 @@
-
-import { findAllSpecs, findSpecById, findSpecByName, insertSpec, updateSpec, deactivateSpec} from "../models/specModel.js";
+import { findAllSpecs, findSpecById, findDeviceById, findDuplicateSpec, insertSpec, updateSpec, deactivateSpec} from "../models/specModel.js";
 import { ValidationError } from "../errors/ValidationError.js";
 import { NotFoundError } from "../errors/NotFoundError.js";
 import { AppError } from "../errors/AppError.js";
@@ -31,65 +30,56 @@ const validateSpecName = (specName) => {
   return specName.trim();
 };
 
-// VALIDATE LIFETIME
-const validateLifetime = (
-  lifetimeStart,
-  lifetimeEnd
-) => {
-  const validateDate = (value, fieldName) => {
-    if (
-      typeof value !== "string" ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(value)
-    ) {
-      throw new ValidationError(
-        `${fieldName} harus menggunakan format YYYY-MM-DD`
-      );
-    }
+// VALIDATE DEVICE (harus ada di tabel device)
+const validateDevice = async (deviceId) => {
+  const id = Number(deviceId);
 
-    const [year, month, day] = value
-      .split("-")
-      .map(Number);
-
-    const date = new Date(
-      Date.UTC(year, month - 1, day)
-    );
-
-    if (
-      date.getUTCFullYear() !== year ||
-      date.getUTCMonth() !== month - 1 ||
-      date.getUTCDate() !== day
-    ) {
-      throw new ValidationError(
-        `${fieldName} bukan tanggal yang valid`
-      );
-    }
-
-    return value;
-  };
-
-  // Validate lifetime start
-  const startDate = validateDate(
-    lifetimeStart,
-    "Lifetime start"
-  );
-
-  // Validate lifetime end
-  const endDate = validateDate(
-    lifetimeEnd,
-    "Lifetime end"
-  );
-
-  // Validate date range
-  if (endDate < startDate) {
-    throw new ValidationError(
-      "Lifetime end tidak boleh lebih awal dari lifetime start"
-    );
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new ValidationError("Device wajib dipilih");
   }
 
-  return {
-    lifetime_start: startDate,
-    lifetime_end: endDate,
-  };
+  const device = await findDeviceById(id);
+
+  if (!device) {
+    throw new ValidationError("Device tidak ditemukan");
+  }
+
+  return id;
+};
+
+// VALIDATE BRAND (MERK)
+const validateBrand = (brand) => {
+  if (typeof brand !== "string" || !brand.trim()) {
+    throw new ValidationError("Merk wajib diisi");
+  }
+
+  if (brand.trim().length > 50) {
+    throw new ValidationError("Merk maksimal 50 karakter");
+  }
+
+  return brand.trim();
+};
+
+// VALIDATE LIFETIME (TAHUN)
+const validateLifetimeYear = (value) => {
+  const year = Number(value);
+
+  if (!Number.isInteger(year) || year < 1 || year > 50) {
+    throw new ValidationError("Lifetime harus angka 1 sampai 50 tahun");
+  }
+
+  return year;
+};
+
+// VALIDATE OP / OQ
+const validateQty = (value, label) => {
+  const qty = Number(value);
+
+  if (!Number.isInteger(qty) || qty < 0) {
+    throw new ValidationError(`${label} harus angka bulat 0 atau lebih`);
+  }
+
+  return qty;
 };
 
 // VALIDATE ACTIVE FLAG
@@ -128,18 +118,21 @@ export const getSpecByIdService = async (specId) => {
 
 // CREATE SPEC
 export const createSpecService = async ({
+  deviceId,
+  brand,
   specName,
-  lifetimeStart,
-  lifetimeEnd,
+  lifetimeYear,
+  orderPoint,
+  orderQty,
   activeFlag = 1,
   username,
 }) => {
   const name = validateSpecName(specName);
+  const merk = validateBrand(brand);
 
-  const validLifetime = validateLifetime(
-    lifetimeStart,
-    lifetimeEnd
-  );
+  const years = validateLifetimeYear(lifetimeYear);
+  const op = validateQty(orderPoint, "OP (Order Point)");
+  const oq = validateQty(orderQty, "OQ (Order Qty)");
 
   const status = validateActiveFlag(activeFlag);
 
@@ -150,21 +143,30 @@ export const createSpecService = async ({
     );
   }
 
-  // Check duplicate specification name
-  const existingSpec = await findSpecByName(name);
+  const devId = await validateDevice(deviceId);
+
+  // Check duplicate: device + merk + tipe yang sama
+  const existingSpec = await findDuplicateSpec({
+    deviceId: devId,
+    brand: merk,
+    specName: name,
+  });
 
   if (existingSpec) {
     throw new AppError(
-      "Nama spesifikasi sudah terdaftar",
+      "Spesifikasi dengan device, merk, dan tipe yang sama sudah terdaftar",
       409
     );
   }
 
   // Insert specification
   const spec = await insertSpec({
+    deviceId: devId,
+    brand: merk,
     specName: name,
-    lifetimeStart: validLifetime.lifetime_start,
-    lifetimeEnd: validLifetime.lifetime_end,
+    lifetimeYear: years,
+    orderPoint: op,
+    orderQty: oq,
     activeFlag: status,
     username,
   });
@@ -175,20 +177,23 @@ export const createSpecService = async ({
 // UPDATE SPEC
 export const updateSpecService = async ({
   specId,
+  deviceId,
+  brand,
   specName,
-  lifetimeStart,
-  lifetimeEnd,
+  lifetimeYear,
+  orderPoint,
+  orderQty,
   activeFlag,
   username,
 }) => {
   const id = validateSpecId(specId);
 
   const name = validateSpecName(specName);
+  const merk = validateBrand(brand);
 
-  const validLifetime = validateLifetime(
-    lifetimeStart,
-    lifetimeEnd
-  );
+  const years = validateLifetimeYear(lifetimeYear);
+  const op = validateQty(orderPoint, "OP (Order Point)");
+  const oq = validateQty(orderQty, "OQ (Order Qty)");
 
   const status = validateActiveFlag(activeFlag);
 
@@ -208,15 +213,19 @@ export const updateSpecService = async ({
     );
   }
 
-  // Check duplicate specification name
-  const duplicateSpec = await findSpecByName(
-    name,
-    id
-  );
+  const devId = await validateDevice(deviceId);
+
+  // Check duplicate: device + merk + tipe yang sama
+  const duplicateSpec = await findDuplicateSpec({
+    deviceId: devId,
+    brand: merk,
+    specName: name,
+    excludeId: id,
+  });
 
   if (duplicateSpec) {
     throw new AppError(
-      "Nama spesifikasi sudah digunakan oleh spesifikasi lain",
+      "Spesifikasi dengan device, merk, dan tipe yang sama sudah terdaftar",
       409
     );
   }
@@ -224,9 +233,12 @@ export const updateSpecService = async ({
   // Update specification
   const updated = await updateSpec({
     specId: id,
+    deviceId: devId,
+    brand: merk,
     specName: name,
-    lifetimeStart: validLifetime.lifetime_start,
-    lifetimeEnd: validLifetime.lifetime_end,
+    lifetimeYear: years,
+    orderPoint: op,
+    orderQty: oq,
     activeFlag: status,
     username,
   });
@@ -287,8 +299,7 @@ export const deleteSpecService = async ({
   return {
     spec_id: id,
     spec_name: existingSpec.spec_name,
-    lifetime_start: existingSpec.lifetime_start,
-    lifetime_end: existingSpec.lifetime_end,
+    lifetime_year: existingSpec.lifetime_year,
     active_flag: 0,
   };
 };

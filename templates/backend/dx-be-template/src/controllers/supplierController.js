@@ -1,7 +1,6 @@
 import { getAllSuppliersService, getSupplierByIdService, createSupplierService, updateSupplierService, deleteSupplierService} from "../services/supplierService.js";
 import { HTTP_STATUS } from "../constants/httpStatusCodes.js";
 
-// GET ALL SUPPLIERS
 export const getAllSuppliers = async (req, res, next) => {
     try {
         const result = await getAllSuppliersService();
@@ -16,7 +15,6 @@ export const getAllSuppliers = async (req, res, next) => {
     }
 };
 
-// GET SUPPLIER BY ID
 export const getSupplierById = async (req, res, next) => {
     try {
         const { id } = req.params;
@@ -33,7 +31,6 @@ export const getSupplierById = async (req, res, next) => {
     }
 };
 
-// CREATE SUPPLIER
 export const createSupplier = async (req, res, next) => {
     try {
         const {
@@ -59,7 +56,6 @@ export const createSupplier = async (req, res, next) => {
     }
 };
 
-// UPDATE SUPPLIER
 export const updateSupplier = async (req, res, next) => {
     try {
         const { id } = req.params;
@@ -88,7 +84,6 @@ export const updateSupplier = async (req, res, next) => {
     }
 };
 
-// DELETE SUPPLIER (HARD DELETE)
 export const deleteSupplier = async (req, res, next) => {
     try {
         const { id } = req.params;

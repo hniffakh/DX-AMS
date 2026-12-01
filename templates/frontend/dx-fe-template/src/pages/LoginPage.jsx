@@ -1,22 +1,11 @@
 
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-
+import { Link, useNavigate } from "react-router-dom";
 import { loginApi } from "../api/authApi";
-
-import {
-  Layers,
-  UserRound,
-  LockKeyhole,
-  Eye,
-  EyeOff,
-  LogIn,
-  AlertCircle,
-} from "lucide-react";
+import { Layers, UserRound, LockKeyhole, Eye, EyeOff, LogIn, AlertCircle} from "lucide-react";
 
 const LoginPage = () => {
   const navigate = useNavigate();
-
   const [form, setForm] = useState({
     username: "",
     password: "",
@@ -25,7 +14,6 @@ const LoginPage = () => {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-
   const handleChange = (e) => {
     const { name, value } = e.target;
 
@@ -41,7 +29,6 @@ const LoginPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
     setLoading(true);
     setError("");
 
@@ -78,7 +65,7 @@ const LoginPage = () => {
         navigate("/dashboard", { replace: true });
       } else {
         setError(
-          data.message || "Username atau password tidak valid."
+          data.message || "Invalid username or password."
         );
       }
     } catch (err) {
@@ -86,7 +73,7 @@ const LoginPage = () => {
         err.response?.data?.message ||
         err.response?.data?.error ||
         err.message ||
-        "Terjadi kesalahan saat login. Silakan coba kembali."
+        "An error occurred during login. Please try again."
       );
     } finally {
       setLoading(false);
@@ -126,8 +113,7 @@ const LoginPage = () => {
         boxSizing: "border-box",
         backgroundColor: "#f3f4f6",
         fontFamily: "sans-serif",
-      }}
-    >
+      }}>
       <div
         style={{
           width: "100%",
@@ -137,8 +123,7 @@ const LoginPage = () => {
           overflow: "hidden",
           boxShadow: "0 10px 35px rgba(15, 23, 42, 0.10)",
           border: "1px solid #e5e7eb",
-        }}
-      >
+        }}>
         {/* HEADER / BRANDING */}
         <div
           style={{
@@ -146,8 +131,7 @@ const LoginPage = () => {
             padding: "35px 30px",
             textAlign: "center",
             color: "#ffffff",
-          }}
-        >
+          }}>
           <div
             style={{
               width: "58px",
@@ -158,8 +142,7 @@ const LoginPage = () => {
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-            }}
-          >
+            }}>
             <Layers size={31} color="#ffffff" />
           </div>
 
@@ -169,8 +152,7 @@ const LoginPage = () => {
               fontWeight: "700",
               letterSpacing: "1px",
               margin: "0 0 7px",
-            }}
-          >
+            }}>
             DX AMS
           </h1>
 
@@ -180,8 +162,7 @@ const LoginPage = () => {
               color: "#94a3b8",
               letterSpacing: "1.5px",
               margin: 0,
-            }}
-          >
+            }}>
             ASSET MANAGEMENT SYSTEM
           </p>
         </div>
@@ -195,8 +176,7 @@ const LoginPage = () => {
                 color: "#17243a",
                 fontWeight: "700",
                 margin: "0 0 8px",
-              }}
-            >
+              }}>
               Welcome Back
             </h2>
 
@@ -206,8 +186,7 @@ const LoginPage = () => {
                 color: "#64748b",
                 margin: 0,
                 lineHeight: "1.5",
-              }}
-            >
+              }}>
               Sign in to access your asset management dashboard.
             </p>
           </div>
@@ -223,8 +202,7 @@ const LoginPage = () => {
                   fontWeight: "600",
                   color: "#374151",
                   marginBottom: "9px",
-                }}
-              >
+                }}>
                 Username
               </label>
 
@@ -256,8 +234,7 @@ const LoginPage = () => {
                   fontWeight: "600",
                   color: "#374151",
                   marginBottom: "9px",
-                }}
-              >
+                }}>
                 Password
               </label>
 
@@ -295,8 +272,7 @@ const LoginPage = () => {
                     display: "flex",
                     alignItems: "center",
                     color: "#94a3b8",
-                  }}
-                >
+                  }}>
                   {showPassword ? (
                     <EyeOff size={17} />
                   ) : (
@@ -321,8 +297,7 @@ const LoginPage = () => {
                   color: "#dc2626",
                   fontSize: "12px",
                   lineHeight: "1.5",
-                }}
-              >
+                }}>
                 <AlertCircle
                   size={17}
                   style={{ flexShrink: 0, marginTop: "1px" }}
@@ -352,13 +327,16 @@ const LoginPage = () => {
                 fontWeight: "600",
                 cursor: loading ? "not-allowed" : "pointer",
                 transition: "background-color 0.2s ease",
-              }}
-            >
+              }}>
               <LogIn size={17} />
 
               {loading ? "Signing in..." : "Sign In"}
             </button>
           </form>
+
+          <p className="auth-switch">
+          Don't have an account yet? <Link to="/register">Register</Link>
+         </p>
 
           {/* FOOTER */}
           <div
@@ -367,15 +345,13 @@ const LoginPage = () => {
               marginTop: "27px",
               paddingTop: "18px",
               textAlign: "center",
-            }}
-          >
+            }}>
             <p
               style={{
                 fontSize: "11px",
                 color: "#94a3b8",
                 margin: 0,
-              }}
-            >
+              }}>
               © 2026 DX AMS. All rights reserved.
             </p>
           </div>

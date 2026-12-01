@@ -1,4 +1,4 @@
-import { loginService } from "../services/authService.js";
+import { loginService, registerService } from "../services/authService.js";
 import { HTTP_STATUS } from "../constants/httpStatusCodes.js";
 import { AUTH_MESSAGES } from "../constants/authConstants.js";
 
@@ -20,6 +20,23 @@ export const login = async (req, res, next) => {
       data: result,
     });
   } catch (error) {
+    next(error);
+  }
+};
+
+export const register = async (req, res, next) => {
+  try {
+    const data = await registerService(req.body);
+
+    return res.status(201).json({
+      success: true,
+      message: "Registrasi berhasil, silakan login",
+      data,
+    });
+  } catch (error) {
+    if (error.status) {
+      return res.status(error.status).json({ success: false, message: error.message });
+    }
     next(error);
   }
 };

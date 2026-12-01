@@ -1,6 +1,5 @@
 import sql, { getPool } from "../config/db.js";
 
-// GET ALL SUPPLIER
 export const findAllSupplier = async () => {
   const pool = await getPool();
 
@@ -21,7 +20,6 @@ export const findAllSupplier = async () => {
   return result.recordset;
 };
 
-// GET SUPPLIER BY ID
 export const findSupplierById = async (supplierId) => {
   const pool = await getPool();
 
@@ -45,7 +43,6 @@ export const findSupplierById = async (supplierId) => {
   return result.recordset[0] || null;
 };
 
-// FIND SUPPLIER BY NAME
 export const findSupplierByName = async (
   supplierBy,
   excludeId = null
@@ -73,7 +70,6 @@ export const findSupplierByName = async (
   return result.recordset[0] || null;
 };
 
-// CREATE SUPPLIER
 export const insertSupplier = async ({
   supplierBy,
   supplierDate,
@@ -89,7 +85,6 @@ export const insertSupplier = async ({
 
     const request = new sql.Request(transaction);
 
-    // Generate ID secara manual dengan locking
     const idResult = await request.query(`
       SELECT ISNULL(MAX(supplier_id), 0) + 1 AS next_id
       FROM dbo.dx_ams_m_supplier WITH (TABLOCKX, HOLDLOCK)
@@ -140,7 +135,6 @@ export const insertSupplier = async ({
   }
 };
 
-// UPDATE SUPPLIER
 export const updateSupplier = async ({
   supplierId,
   supplierBy,
@@ -174,7 +168,6 @@ export const updateSupplier = async ({
   return result.recordset[0].affected_rows > 0;
 };
 
-// DELETE SUPPLIER
 export const deleteSupplier = async (supplierId) => {
   const pool = await getPool();
 

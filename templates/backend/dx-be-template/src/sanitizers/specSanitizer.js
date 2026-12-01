@@ -1,24 +1,26 @@
+const TRIM_FIELDS = ["brand", "spec_name"];
+const NUMBER_FIELDS = ["device_id", "lifetime_year", "order_point", "order_qty"];
+
 export const sanitizeSpecInput = (input) => {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     return input;
   }
 
-  return {
-    ...input,
+  const result = { ...input };
 
-    spec_name:
-      typeof input.spec_name === "string"
-        ? input.spec_name.trim()
-        : input.spec_name,
+  // Rapikan spasi, hanya untuk field yang memang dikirim
+  for (const key of TRIM_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(result, key) && typeof result[key] === "string") {
+      result[key] = result[key].trim();
+    }
+  }
 
-    lifetime_start:
-      typeof input.lifetime_start === "string"
-        ? input.lifetime_start.trim()
-        : input.lifetime_start,
+  // Angka dari form bisa berupa teks, ubah jadi number
+  for (const key of NUMBER_FIELDS) {
+    if (typeof result[key] === "string" && /^\d+$/.test(result[key].trim())) {
+      result[key] = Number(result[key].trim());
+    }
+  }
 
-    lifetime_end:
-      typeof input.lifetime_end === "string"
-        ? input.lifetime_end.trim()
-        : input.lifetime_end,
-  };
+  return result;
 };

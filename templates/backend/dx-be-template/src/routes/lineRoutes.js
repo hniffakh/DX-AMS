@@ -8,28 +8,11 @@ import { getAllLines, getLineByCode, createLine, updateLine, deleteLine} from ".
 
 const router = Router();
 
-// AUTHENTICATION
 router.use(authenticate);
-
-// GET
 router.get("/", getAllLines);
 router.get("/:line_code", getLineByCode);
-
-// POST - CREATE LINE
-router.post(
-  "/",
-  validate(createLineSchema, sanitizeLineInput),
-  createLine
-);
-
-// PUT - UPDATE LINE
-router.put(
-  "/:line_code",
-  validate(updateLineSchema, sanitizeLineInput),
-  updateLine
-);
-
-// DELETE LINE
+router.post("/", validate(createLineSchema, sanitizeLineInput), createLine);
+router.put( "/:line_code", validate(updateLineSchema, sanitizeLineInput), updateLine);
 router.delete("/:line_code", deleteLine);
 
 export default router;

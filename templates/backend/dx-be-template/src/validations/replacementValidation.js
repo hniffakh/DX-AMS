@@ -1,23 +1,36 @@
 import { z } from "zod";
 
+// CREATE (OPEN)
 export const createReplacementSchema = z
   .object({
-    device_id: z.number().int("Device tidak valid").positive("Device wajib dipilih"),
+    asset_id: z
+      .string({ required_error: "ID asset wajib dipilih", invalid_type_error: "ID asset wajib dipilih" })
+      .trim()
+      .min(1, "ID asset wajib dipilih")
+      .max(50, "ID asset maksimal 50 karakter"),
     line_code: z.string().trim().max(10, "Line code maksimal 10 karakter").optional().nullable(),
-    old_asset_info: z.string().trim().max(100, "Info aset lama maksimal 100 karakter").optional().nullable(),
-    quantity: z.number().int("Jumlah harus angka bulat").min(1, "Jumlah minimal 1").max(100, "Jumlah maksimal 100"),
-    reason: z.string().trim().min(5, "Alasan minimal 5 karakter").max(500, "Alasan maksimal 500 karakter"),
+    reason: z
+      .string({ required_error: "Reason wajib diisi", invalid_type_error: "Reason wajib diisi" })
+      .trim()
+      .min(3, "Reason minimal 3 karakter")
+      .max(500, "Reason maksimal 500 karakter"),
   })
   .strict();
 
-export const approveReplacementSchema = z
+// ON PROGRESS / CANCEL (catatan opsional)
+export const statusNoteSchema = z
   .object({
-    review_note: z.string().trim().max(500, "Catatan maksimal 500 karakter").optional().nullable(),
+    note: z.string().trim().max(500, "Catatan maksimal 500 karakter").optional().nullable(),
   })
   .strict();
 
-export const rejectReplacementSchema = z
+// CLOSE (PIC action wajib)
+export const closeReplacementSchema = z
   .object({
-    review_note: z.string().trim().min(3, "Alasan penolakan wajib diisi").max(500, "Catatan maksimal 500 karakter"),
+    note: z
+      .string({ required_error: "PIC action wajib diisi", invalid_type_error: "PIC action wajib diisi" })
+      .trim()
+      .min(3, "PIC action wajib diisi (minimal 3 karakter)")
+      .max(500, "PIC action maksimal 500 karakter"),
   })
   .strict();

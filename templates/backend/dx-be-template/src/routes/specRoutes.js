@@ -7,28 +7,11 @@ import { getAllSpecs, getSpecById, createSpec, updateSpec, deleteSpec} from "../
 
 const router = Router();
 
-// Authentication
 router.use(authenticate);
-
-// GET
 router.get("/", getAllSpecs);
 router.get("/:id", getSpecById);
-
-// POST
-router.post(
-  "/",
-  validate(createSpecSchema, sanitizeSpecInput),
-  createSpec
-);
-
-// PUT
-router.put(
-  "/:id",
-  validate(updateSpecSchema, sanitizeSpecInput),
-  updateSpec
-);
-
-// DELETE
+router.post( "/", validate(createSpecSchema, sanitizeSpecInput), createSpec);
+router.put( "/:id", validate(updateSpecSchema, sanitizeSpecInput),updateSpec);
 router.delete("/:id", deleteSpec);
 
 export default router;

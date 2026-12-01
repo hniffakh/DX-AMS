@@ -7,7 +7,6 @@ import { NotFoundError } from "./errors/NotFoundError.js";
 import { HTTP_STATUS } from "./constants/httpStatusCodes.js";
 import { authenticate } from "./middleware/authenticate.js";
 import { adminForWrites } from "./middleware/authorize.js";
-import categoryRoutes from "./routes/categoryRoutes.js";
 import lineRoutes from "./routes/lineRoutes.js";
 import supplierRoutes from "./routes/supplierRoutes.js";
 import specRoutes from "./routes/specRoutes.js";
@@ -15,6 +14,8 @@ import deviceRoutes from "./routes/deviceRoutes.js";
 import opoqRoutes from "./routes/opoqRoutes.js";
 import replacementRoutes from "./routes/replacementRoutes.js";
 import assetHistoryRoutes from "./routes/assetHistoryRoutes.js";
+import assetTransactionRoutes from "./routes/assetTransactionRoutes.js";
+import dashboardRoutes from "./routes/dashboardRoutes.js";
 
 dotenv.config();
 
@@ -43,7 +44,7 @@ app.get("/", (_req, res) => {
 app.use("/api/auth", authRoutes);
 
 // Master
-app.use("/api/categories", authenticate, adminForWrites, categoryRoutes);
+app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/lines", authenticate, adminForWrites, lineRoutes);
 app.use("/api/suppliers", authenticate, adminForWrites, supplierRoutes);
 app.use("/api/specs", authenticate, adminForWrites, specRoutes);
@@ -53,6 +54,7 @@ app.use("/api/opoq", authenticate, adminForWrites, opoqRoutes);
 // Peminjaman Aset 
 app.use("/api/replacement-requests", replacementRoutes);
 app.use("/api/asset-history", assetHistoryRoutes);
+app.use("/api/asset-transactions", assetTransactionRoutes);
 
 // 404 Not Found Handler
 app.use((req, _res, next) => {

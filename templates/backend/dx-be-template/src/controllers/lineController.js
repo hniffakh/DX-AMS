@@ -1,7 +1,6 @@
 import { getAllLinesService, getLineByCodeService, createLineService, updateLineService, deleteLineService} from "../services/lineService.js";
 import { HTTP_STATUS } from "../constants/httpStatusCodes.js";
 
-// GET ALL LINES
 export const getAllLines = async (req, res, next) => {
   try {
     const result = await getAllLinesService();
@@ -16,7 +15,6 @@ export const getAllLines = async (req, res, next) => {
   }
 };
 
-// GET LINE BY CODE
 export const getLineByCode = async (req, res, next) => {
   try {
     const { line_code } = req.params;
@@ -33,7 +31,6 @@ export const getLineByCode = async (req, res, next) => {
   }
 };
 
-// CREATE LINE
 export const createLine = async (req, res, next) => {
   try {
     const {
@@ -71,7 +68,6 @@ export const createLine = async (req, res, next) => {
   }
 };
 
-// UPDATE LINE
 export const updateLine = async (req, res, next) => {
   try {
     const { line_code } = req.params;
@@ -112,7 +108,6 @@ export const updateLine = async (req, res, next) => {
   }
 };
 
-// DELETE LINE (HARD DELETE)
 export const deleteLine = async (req, res, next) => {
   try {
     const { line_code } = req.params;

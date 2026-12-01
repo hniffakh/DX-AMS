@@ -5,7 +5,6 @@ import { UserRound, ChevronDown, ChevronRight, LogOut, ShieldCheck, Home} from "
 export default function Header() {
   const navigate = useNavigate();
   const location = useLocation();
-
   const [showProfile, setShowProfile] = useState(false);
   const profileRef = useRef(null);
 
@@ -23,11 +22,6 @@ export default function Header() {
     "/dashboard": {
       parent: "Main Menu",
       title: "Dashboard",
-    },
-
-    "/category": {
-      parent: "Master Data",
-      title: "Category Management",
     },
 
     "/device": {
@@ -63,6 +57,11 @@ export default function Header() {
     "/asset-history": {
       parent: "Transaction",
       title: "Asset History",
+    },
+
+    "/asset-transaction": {
+      parent: "Transaction",
+      title: "Transaction Aset",
     },
   };
 

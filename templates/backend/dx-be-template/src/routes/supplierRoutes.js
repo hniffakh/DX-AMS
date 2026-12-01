@@ -7,28 +7,11 @@ import { getAllSuppliers, getSupplierById, createSupplier, updateSupplier, delet
 
 const router = Router();
 
-// Authentication
 router.use(authenticate);
-
-// GET
 router.get("/", getAllSuppliers);
 router.get("/:id", getSupplierById);
-
-// POST
-router.post(
-  "/",
-  validate(createSupplierSchema, sanitizeSupplierInput),
-  createSupplier
-);
-
-// PUT
-router.put(
-  "/:id",
-  validate(updateSupplierSchema, sanitizeSupplierInput),
-  updateSupplier
-);
-
-// DELETE
+router.post( "/", validate(createSupplierSchema, sanitizeSupplierInput), createSupplier);
+router.put( "/:id", validate(updateSupplierSchema, sanitizeSupplierInput), updateSupplier);
 router.delete("/:id", deleteSupplier);
 
 export default router;
